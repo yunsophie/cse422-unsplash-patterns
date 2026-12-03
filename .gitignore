@@ -1,0 +1,9 @@
+data/
+results/
+embeddings/
+__pycache__/
+.ipynb_checkpoints/
+*.npy
+*.npz
+*.zip
+.DS_Store
