@@ -6,7 +6,7 @@ Each row says that one photo was saved to one collection.
 Typical use::
 
     df = read_collections(find_collection_files("data/unsplash-lite"))
-    df, stats = clean_collections(df, keep_topics=True)
+    df, stats = clean_collections(df)  # drops topic rows by default
     df = filter_pairs(df, min_photo=5, min_coll=5)
 """
 
@@ -90,9 +90,12 @@ def drop_topics(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def clean_collections(
-    df: pd.DataFrame, keep_topics: bool = True
+    df: pd.DataFrame, keep_topics: bool = False
 ) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Drop missing IDs, duplicate pairs, and (optionally) topic rows.
+    """Drop missing IDs, duplicate pairs, and (unless ``keep_topics``) topic rows.
+
+    Topic rows (``collection_type == "topic"``) are Unsplash's editorial
+    topics, not collections made by users, so they are dropped by default.
 
     Returns the cleaned data and a dict with the number of rows dropped at
     each stage: ``missing_ids``, ``duplicates``, ``topics``.

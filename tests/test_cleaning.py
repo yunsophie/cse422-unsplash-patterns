@@ -91,6 +91,15 @@ def test_clean_collections_counts_and_topics():
     assert (no_topics["collection_type"] == "collection").all()
 
 
+def test_topics_dropped_by_default():
+    df = pairs([("p1", "c1"), ("p2", "c1"), ("p1", "t1"), ("p3", "t1")])
+    df["collection_type"] = ["collection", "collection", "topic", "topic"]
+    out, stats = clean_collections(df)
+    assert stats["topics"] == 2
+    assert pair_set(out) == {("p1", "c1"), ("p2", "c1")}
+    assert "topic" not in set(out["collection_type"])
+
+
 # --- filter_pairs -----------------------------------------------------------
 
 

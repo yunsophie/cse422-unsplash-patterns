@@ -5,7 +5,7 @@ Run from the project root:
     conda run -n cse422 python scripts/build_matrix.py --min-photo 5 --min-coll 5
 
 Steps: read every collections.tsv* file, drop missing IDs and duplicate pairs,
-(optionally) drop Unsplash topic rows, filter to photos in >= min_photo
+drop Unsplash topic rows (unless --keep-topics), filter to photos in >= min_photo
 collections and collections with >= min_coll photos, keep the largest
 connected component, and save the result to data/processed/. Prints summary
 statistics along the way, including a table of other thresholds.
@@ -50,8 +50,8 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="keep photos in at least this many collections (default 5)")
     p.add_argument("--min-coll", type=int, default=5,
                    help="keep collections with at least this many photos (default 5)")
-    p.add_argument("--drop-topics", action="store_true",
-                   help="drop rows with collection_type == 'topic' (default: keep them)")
+    p.add_argument("--keep-topics", action="store_true",
+                   help="keep rows with collection_type == 'topic' (default: drop them)")
     p.add_argument("--data-dir", type=Path, default=ROOT / "data" / "unsplash-lite")
     p.add_argument("--out-dir", type=Path, default=ROOT / "data" / "processed")
     return p.parse_args(argv)
@@ -111,7 +111,7 @@ def threshold_table(df: pd.DataFrame, thresholds: list[int]) -> pd.DataFrame:
 def main(argv=None) -> None:
     args = parse_args(argv)
     print(f"Thresholds: min_photo={args.min_photo}, min_coll={args.min_coll}")
-    print(f"Topic rows: {'dropped' if args.drop_topics else 'kept'}")
+    print(f"Topic rows: {'kept' if args.keep_topics else 'dropped'}")
 
     # --- Raw data ---------------------------------------------------------
     files = find_collection_files(args.data_dir)
@@ -127,7 +127,7 @@ def main(argv=None) -> None:
         print("Rows by collection_type:",
               ", ".join(f"{k}={v:,}" for k, v in counts.items()))
 
-    df, dropped = clean_collections(raw, keep_topics=not args.drop_topics)
+    df, dropped = clean_collections(raw, keep_topics=args.keep_topics)
     print(f"Dropped for missing IDs:     {dropped['missing_ids']:,}")
     print(f"Dropped as duplicate pairs:  {dropped['duplicates']:,}")
     print(f"Dropped as topics:           {dropped['topics']:,}")
