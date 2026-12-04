@@ -1,7 +1,8 @@
 """Load, clean, and filter the Unsplash Lite collections data.
 
 The raw data is one or more tab-separated files named ``collections.tsv*``.
-Each row says that one photo was saved to one collection.
+Each row says that one photo was saved to one collection. Photo information
+(image URLs, descriptions) comes from ``photos.tsv*``.
 
 Typical use::
 
@@ -29,40 +30,90 @@ REQUIRED_COLUMNS = [PHOTO, COLL, TITLE, COLLECTED_AT]
 #: (as opposed to ``"collection"``, which users create).
 TOPIC = "topic"
 
+#: Photo columns kept for the gallery (written to data/processed/photos.csv).
+PHOTO_INFO_COLUMNS = [
+    PHOTO, "photo_url", "photo_image_url", "photo_description", "ai_description",
+]
 
-def find_collection_files(data_dir: str | Path) -> list[Path]:
-    """Return the sorted list of ``collections.tsv*`` files in ``data_dir``.
+
+def find_files(data_dir: str | Path, prefix: str) -> list[Path]:
+    """Return the sorted list of ``<prefix>.tsv*`` files in ``data_dir``.
 
     Raises FileNotFoundError if there are none.
     """
-    files = sorted(Path(data_dir).glob("collections.tsv*"))
+    files = sorted(Path(data_dir).glob(f"{prefix}.tsv*"))
     if not files:
-        raise FileNotFoundError(f"No collections.tsv* files found in {data_dir}")
+        raise FileNotFoundError(f"No {prefix}.tsv* files found in {data_dir}")
     return files
 
 
-def read_collections(paths: list[str | Path]) -> pd.DataFrame:
-    """Read and concatenate collections TSV files.
+def find_collection_files(data_dir: str | Path) -> list[Path]:
+    """Return the sorted list of ``collections.tsv*`` files in ``data_dir``."""
+    return find_files(data_dir, "collections")
 
-    Every column is read as a string, so IDs such as ``"007"`` keep their
-    leading zeros. Only empty fields become missing (NaN); text such as
-    ``"NA"`` or ``"null"`` is kept as-is. Titles that contain tabs or line
-    breaks are quoted in the raw files, so the default quote handling is used.
 
-    Raises ValueError if a file is missing one of ``REQUIRED_COLUMNS``.
+def find_photo_files(data_dir: str | Path) -> list[Path]:
+    """Return the sorted list of ``photos.tsv*`` files in ``data_dir``."""
+    return find_files(data_dir, "photos")
+
+
+def read_tsv(paths: list[str | Path], required: list[str]) -> pd.DataFrame:
+    """Read and concatenate Unsplash TSV files, with every column as a string.
+
+    IDs such as ``"007"`` keep their leading zeros. Only empty fields become
+    missing (NaN); text such as ``"NA"`` or ``"null"`` is kept as-is. Fields
+    that contain tabs or line breaks are quoted in the raw files, so the
+    default quote handling is used.
+
+    Raises ValueError if a file is missing one of the ``required`` columns.
     """
     frames = []
     for path in paths:
         df = pd.read_csv(
             path, sep="\t", dtype=str, keep_default_na=False, na_values=[""]
         )
-        missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+        missing = [c for c in required if c not in df.columns]
         if missing:
             raise ValueError(
                 f"{path} is missing columns {missing}; found {list(df.columns)}"
             )
         frames.append(df)
     return pd.concat(frames, ignore_index=True)
+
+
+def read_collections(paths: list[str | Path]) -> pd.DataFrame:
+    """Read and concatenate collections TSV files (see :func:`read_tsv`).
+
+    Raises ValueError if a file is missing one of ``REQUIRED_COLUMNS``.
+    """
+    return read_tsv(paths, REQUIRED_COLUMNS)
+
+
+def read_photos(paths: list[str | Path]) -> pd.DataFrame:
+    """Read and concatenate photos TSV files (see :func:`read_tsv`).
+
+    Raises ValueError if a file has no ``photo_id`` or ``photo_image_url``
+    column, or if a photo_id appears more than once.
+    """
+    df = read_tsv(paths, [PHOTO, "photo_image_url"])
+    dup = df[PHOTO].duplicated()
+    if dup.any():
+        raise ValueError(f"{dup.sum()} duplicate photo_id values in photos files")
+    return df
+
+
+def photo_info(photos: pd.DataFrame, photo_ids) -> pd.DataFrame:
+    """Return the gallery's photo columns for ``photo_ids``, in that order.
+
+    Columns are ``PHOTO_INFO_COLUMNS``. Photos or columns not present in
+    ``photos`` get empty strings, so the result always has one row per ID.
+    """
+    info = photos.set_index(PHOTO).reindex(pd.Index(photo_ids, name=PHOTO))
+    out = pd.DataFrame({PHOTO: list(photo_ids)})
+    for col in PHOTO_INFO_COLUMNS[1:]:
+        values = info[col] if col in info.columns else pd.Series(index=info.index, dtype=str)
+        out[col] = values.fillna("").to_numpy(dtype=object)
+    return out
 
 
 def drop_missing_ids(df: pd.DataFrame) -> pd.DataFrame:

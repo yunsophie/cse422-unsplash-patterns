@@ -8,10 +8,16 @@ Files written by :func:`save_matrix` (in ``out_dir``):
 - ``A.npz``: the matrix (``scipy.sparse.save_npz``)
 - ``photo_ids.txt``: one photo ID per line, in row order
 - ``collections.csv``: ``collection_id, collection_title, n_photos``, in column order
+
+Stage 1 (``scripts/clean.py``) also writes ``photos.csv`` (photo information
+for the gallery, in row order; see :func:`save_photo_info`) and
+``clean_config.json`` (the settings used). :func:`load_processed` reads all of
+it back.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,11 +26,13 @@ import pandas as pd
 import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
 
-from src.data import COLL, PHOTO, TITLE
+from src.data import COLL, PHOTO, PHOTO_INFO_COLUMNS, TITLE
 
 MATRIX_FILE = "A.npz"
 PHOTO_FILE = "photo_ids.txt"
 COLL_FILE = "collections.csv"
+PHOTO_INFO_FILE = "photos.csv"
+CLEAN_CONFIG_FILE = "clean_config.json"
 
 
 @dataclass
@@ -190,3 +198,47 @@ def load_matrix(out_dir: str | Path) -> PhotoCollectionMatrix:
     )
     M.check()
     return M
+
+
+def save_photo_info(info: pd.DataFrame, photo_ids, out_dir: str | Path) -> None:
+    """Save photo information (one row per matrix row) to ``photos.csv``.
+
+    Raises ValueError if ``info`` is not in the same order as ``photo_ids``.
+    """
+    if list(info[PHOTO]) != list(photo_ids):
+        raise ValueError("photo info rows are not in the matrix row order")
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    info[PHOTO_INFO_COLUMNS].to_csv(out / PHOTO_INFO_FILE, index=False)
+
+
+def load_photo_info(out_dir: str | Path, photo_ids=None) -> pd.DataFrame:
+    """Load ``photos.csv``; empty fields are returned as empty strings.
+
+    If ``photo_ids`` is given, raises ValueError unless the rows are in
+    exactly that order.
+    """
+    info = pd.read_csv(
+        Path(out_dir) / PHOTO_INFO_FILE, dtype=str, keep_default_na=False, na_values=[]
+    )
+    if photo_ids is not None and list(info[PHOTO]) != list(photo_ids):
+        raise ValueError(f"{PHOTO_INFO_FILE} rows do not match {PHOTO_FILE}")
+    return info
+
+
+@dataclass
+class Processed:
+    """Everything stage 1 writes to the processed folder."""
+
+    matrix: PhotoCollectionMatrix
+    photos: pd.DataFrame
+    clean_config: dict
+
+
+def load_processed(out_dir: str | Path) -> Processed:
+    """Load the matrix, photo information, and cleaning settings from ``out_dir``."""
+    out = Path(out_dir)
+    M = load_matrix(out)
+    photos = load_photo_info(out, M.photo_ids)
+    clean_config = json.loads((out / CLEAN_CONFIG_FILE).read_text(encoding="utf-8"))
+    return Processed(M, photos, clean_config)

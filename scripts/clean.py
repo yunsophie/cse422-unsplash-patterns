@@ -1,28 +1,39 @@
-"""Clean the Unsplash Lite collections data and build the photo-by-collection matrix.
+"""Stage 1: clean the raw Unsplash Lite files into the photo-by-collection matrix.
 
 Run from the project root:
 
-    conda run -n cse422 python scripts/build_matrix.py --min-photo 5 --min-coll 5
+    conda run -n cse422 python scripts/clean.py --min-photo 5 --min-coll 5
 
-Steps: read every collections.tsv* file, drop missing IDs and duplicate pairs,
-drop Unsplash topic rows (unless --keep-topics), filter to photos in >= min_photo
-collections and collections with >= min_coll photos, keep the largest
-connected component, and save the result to data/processed/. Prints summary
-statistics along the way, including a table of other thresholds.
+Reads collections.tsv* and photos.tsv* from the raw folder (default
+data/unsplash-lite/). Drops missing IDs and duplicate pairs, drops Unsplash
+topic rows (unless --keep-topics), filters to photos in >= min_photo
+collections and collections with >= min_coll photos, and keeps the largest
+connected component. Prints summary statistics, including a table of other
+thresholds.
+
+Writes to the processed folder (default data/processed/):
+    A.npz              the 0/1 photo-by-collection matrix (CSR)
+    photo_ids.txt      one photo ID per line, in row order
+    collections.csv    collection_id, collection_title, n_photos, in column order
+    photos.csv         photo information for the gallery, in row order
+    clean_config.json  the settings used and the resulting matrix size
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
+from src.config import Config, add_config_args, config_from_args, write_json  # noqa: E402
 from src.data import (  # noqa: E402
     COLL,
     PHOTO,
@@ -31,30 +42,22 @@ from src.data import (  # noqa: E402
     clean_collections,
     filter_pairs,
     find_collection_files,
+    find_photo_files,
+    photo_info,
     read_collections,
+    read_photos,
 )
 from src.matrix import (  # noqa: E402
+    CLEAN_CONFIG_FILE,
     PhotoCollectionMatrix,
     build_matrix,
     largest_component,
     save_matrix,
+    save_photo_info,
 )
 
 QUANTILES = [0.5, 0.9, 0.99, 1.0]
 THRESHOLDS = [2, 3, 5, 10]
-
-
-def parse_args(argv=None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--min-photo", type=int, default=5,
-                   help="keep photos in at least this many collections (default 5)")
-    p.add_argument("--min-coll", type=int, default=5,
-                   help="keep collections with at least this many photos (default 5)")
-    p.add_argument("--keep-topics", action="store_true",
-                   help="keep rows with collection_type == 'topic' (default: drop them)")
-    p.add_argument("--data-dir", type=Path, default=ROOT / "data" / "unsplash-lite")
-    p.add_argument("--out-dir", type=Path, default=ROOT / "data" / "processed")
-    return p.parse_args(argv)
 
 
 def header(text: str) -> None:
@@ -108,13 +111,13 @@ def threshold_table(df: pd.DataFrame, thresholds: list[int]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def main(argv=None) -> None:
-    args = parse_args(argv)
-    print(f"Thresholds: min_photo={args.min_photo}, min_coll={args.min_coll}")
-    print(f"Topic rows: {'kept' if args.keep_topics else 'dropped'}")
+def run(cfg: Config) -> None:
+    """Run stage 1 with the given settings."""
+    print(f"Thresholds: min_photo={cfg.min_photo}, min_coll={cfg.min_coll}")
+    print(f"Topic rows: {'kept' if cfg.keep_topics else 'dropped'}")
 
     # --- Raw data ---------------------------------------------------------
-    files = find_collection_files(args.data_dir)
+    files = find_collection_files(cfg.raw_dir)
     raw = read_collections(files)
     header("Raw data")
     print("Files:", ", ".join(f.name for f in files))
@@ -127,7 +130,7 @@ def main(argv=None) -> None:
         print("Rows by collection_type:",
               ", ".join(f"{k}={v:,}" for k, v in counts.items()))
 
-    df, dropped = clean_collections(raw, keep_topics=args.keep_topics)
+    df, dropped = clean_collections(raw, keep_topics=cfg.keep_topics)
     print(f"Dropped for missing IDs:     {dropped['missing_ids']:,}")
     print(f"Dropped as duplicate pairs:  {dropped['duplicates']:,}")
     print(f"Dropped as topics:           {dropped['topics']:,}")
@@ -136,7 +139,7 @@ def main(argv=None) -> None:
     print(f"Collections with more than one title: {(n_titles > 1).sum():,}")
 
     # --- Filtering and connected components --------------------------------
-    filtered = filter_pairs(df, min_photo=args.min_photo, min_coll=args.min_coll)
+    filtered = filter_pairs(df, min_photo=cfg.min_photo, min_coll=cfg.min_coll)
     if len(filtered) == 0:
         header("Filtering removed everything")
         print(threshold_table(df, THRESHOLDS).to_string(index=False))
@@ -176,10 +179,40 @@ def main(argv=None) -> None:
     titles = pd.Series(M.collection_titles).value_counts().head(20)
     print(titles.to_string())
 
+    # --- Photo information for the gallery ---------------------------------
+    photo_files = find_photo_files(cfg.raw_dir)
+    photos = read_photos(photo_files)
+    info = photo_info(photos, M.photo_ids)
+    n_missing = int((~pd.Index(M.photo_ids).isin(photos[PHOTO])).sum())
+    header("Photo information")
+    print("Files:", ", ".join(f.name for f in photo_files))
+    print(f"Photos in photos files: {len(photos):,}")
+    print(f"Matrix photos with no row in the photos files: {n_missing:,}")
+
     # --- Save ---------------------------------------------------------------
-    save_matrix(M, args.out_dir)
+    out = Path(cfg.processed_dir)
+    save_matrix(M, out)
+    save_photo_info(info, M.photo_ids, out)
+    write_json(out / CLEAN_CONFIG_FILE, {
+        "settings": cfg.clean_settings(),
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "collection_files": [f.name for f in files],
+        "photo_files": [f.name for f in photo_files],
+        "n_photos": M.shape[0],
+        "n_collections": M.shape[1],
+        "n_ones": M.nnz,
+        "dropped_rows": dropped,
+        "components_before_pruning": cc["n_components"],
+    })
     header("Saved")
-    print(f"{args.out_dir}: A.npz {M.shape}, photo_ids.txt, collections.csv")
+    print(f"{out}: A.npz {M.shape}, photo_ids.txt, collections.csv, photos.csv, "
+          f"{CLEAN_CONFIG_FILE}")
+
+
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    add_config_args(parser)
+    run(config_from_args(parser.parse_args(argv)))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,68 @@
+"""Stage 2: decompose the cleaned matrix with SVD and/or PCA.
+
+Run from the project root:
+
+    conda run -n cse422 python scripts/decompose.py --method all --k 30
+
+Reads the processed folder written by scripts/clean.py (default
+data/processed/). For each method, writes to results/decomposition/:
+    <method>.npz    the Decomposition (U, s, Vt, n_trivial, extra values)
+    <method>.json   the settings used (k, seed) and the cleaning settings
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.config import Config, add_config_args, config_from_args, write_json  # noqa: E402
+from src.decompose import METHODS, save  # noqa: E402
+from src.matrix import load_processed  # noqa: E402
+
+
+def run(cfg: Config) -> None:
+    """Run stage 2 with the given settings."""
+    data = load_processed(cfg.processed_dir)
+    A = data.matrix.A
+    print(f"Matrix: {A.shape[0]:,} photos x {A.shape[1]:,} collections, {A.nnz:,} ones")
+    print(f"Cleaning settings: {data.clean_config['settings']}")
+    print(f"k={cfg.k}, seed={cfg.seed}, methods={', '.join(cfg.methods)}")
+
+    out = cfg.decomposition_dir
+    for method in cfg.methods:
+        t0 = time.perf_counter()
+        decomp = METHODS[method](A, cfg.k, cfg.seed)
+        seconds = time.perf_counter() - t0
+        save(decomp, out / f"{method}.npz")
+        write_json(out / f"{method}.json", {
+            "method": method,
+            "settings": cfg.decompose_settings(),
+            "clean_settings": data.clean_config["settings"],
+            "shape": list(A.shape),
+            "n_trivial": decomp.n_trivial,
+            "seconds": round(seconds, 2),
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        })
+        top = np.array2string(decomp.s[:10], precision=4, max_line_width=120)
+        print(f"\n[{method}] {seconds:.1f}s, n_trivial={decomp.n_trivial}")
+        print(f"  top 10 singular values: {top}")
+        print(f"  saved {out / f'{method}.npz'}")
+
+
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    add_config_args(parser)
+    run(config_from_args(parser.parse_args(argv)))
+
+
+if __name__ == "__main__":
+    main()
