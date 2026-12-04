@@ -28,4 +28,28 @@ conda activate cse422
 
 ## Data
 
-The `data/` and `results/` folders are not tracked in git. Download the Unsplash Lite dataset from https://unsplash.com/data and place it in `data/`.
+The `data/` and `results/` folders are not tracked in git. Download the Unsplash Lite dataset from https://unsplash.com/data and unzip it into `data/unsplash-lite/`.
+
+## Pipeline
+
+The data is cleaned once, and the same saved matrix feeds every decomposition method. Each stage reads the previous stage's output:
+
+| Stage | Script | Reads | Writes |
+|---|---|---|---|
+| 1. Clean | `scripts/clean.py` | `data/unsplash-lite/` (`collections.tsv*`, `photos.tsv*`) | `data/processed/`: `A.npz`, `photo_ids.txt`, `collections.csv`, `photos.csv`, `clean_config.json` |
+| 2. Decompose | `scripts/decompose.py` | `data/processed/` | `results/decomposition/<method>.npz` and `<method>.json` |
+| 3. Analyze | `scripts/analyze.py` | `data/processed/`, `results/decomposition/` | `results/<method>/`: `scree.png`, `patterns.html`, `stability.txt`, `summary.txt`; and `results/comparison.txt` |
+
+- **Clean** drops missing IDs, duplicate pairs and Unsplash's editorial topic rows. It keeps photos in at least 5 collections and collections with at least 5 photos, then keeps the largest connected component.
+- **Decompose** runs `svd` (the normalized matrix D_p^-1/2 A D_c^-1/2) and `pca` (A with its columns centered) with k = 30 components.
+- **Analyze** reports singular values, gaps, SVD sanity checks, fringe-group counts, popularity correlations, split-half stability, and a photo gallery for each component.
+
+Run everything (stages whose outputs are already up to date are skipped):
+
+```bash
+conda run -n cse422 python scripts/run_pipeline.py          # add --force to rerun every stage
+```
+
+All settings live in `src/config.py`, and every script accepts flags to override them, for example `--min-photo 10 --min-coll 10`, `--k 50`, `--method svd` or `--keep-topics`. Run the tests with `conda run -n cse422 pytest`.
+
+Code layout: `src/data.py` and `src/matrix.py` (cleaning and the matrix), `src/decompose/` (one file per method, all returning a `Decomposition`), `src/analysis/` (works for any method).
