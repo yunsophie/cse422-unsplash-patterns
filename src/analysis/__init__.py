@@ -1,7 +1,9 @@
-"""Analysis of a Decomposition; every function works for any method.
+"""Stage 3: analysis of a Decomposition; every function works for any method.
 
-- spectrum:   singular values, gaps, scree plot, sanity checks, fringe counts
-- popularity: how much each component tracks photo popularity
-- stability:  split-half stability (takes the fit function as an argument)
+- scores:     degree-adjusted and row-normalized scores, effective sizes
+- null:       comparison against noise (shuffled matrices, parallel analysis)
+- spectrum:   singular values, gaps, scree and noise plots, sanity checks, titles
+- popularity: how much each component tracks photo popularity (raw and adjusted)
+- stability:  subspace stability (principal angles) and single-vector stability
 - gallery:    patterns.html
 """

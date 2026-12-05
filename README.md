@@ -38,11 +38,24 @@ The data is cleaned once, and the same saved matrix feeds every decomposition me
 |---|---|---|---|
 | 1. Clean | `scripts/clean.py` | `data/unsplash-lite/` (`collections.tsv*`, `photos.tsv*`) | `data/processed/`: `A.npz`, `photo_ids.txt`, `collections.csv`, `photos.csv`, `clean_config.json` |
 | 2. Decompose | `scripts/decompose.py` | `data/processed/` | `results/decomposition/<method>.npz` and `<method>.json` |
-| 3. Analyze | `scripts/analyze.py` | `data/processed/`, `results/decomposition/` | `results/<method>/`: `scree.png`, `patterns.html`, `stability.txt`, `summary.txt`; and `results/comparison.txt` |
+| 3. Analyze | `scripts/analyze.py` | `data/processed/`, `results/decomposition/` | `results/<method>/`: `scree.png`, `patterns.html`, `stability.txt`, `summary.txt`; and `results/comparison.txt`, `results/null_comparison.png` |
 
 - **Clean** drops missing IDs, duplicate pairs and Unsplash's editorial topic rows. It keeps photos in at least 5 collections and collections with at least 5 photos, then keeps the largest connected component.
-- **Decompose** runs `svd` (the normalized matrix D_p^-1/2 A D_c^-1/2) and `pca` (A with its columns centered) with k = 30 components.
-- **Analyze** reports singular values, gaps, SVD sanity checks, fringe-group counts, popularity correlations, split-half stability, and a photo gallery for each component.
+- **Decompose** computes k = 30 components with each of four methods:
+
+  | Method | Matrix | Trivial first component |
+  |---|---|---|
+  | `svd` | normalized: D_p^-1/2 A D_c^-1/2 | yes (popularity) |
+  | `svd-reg` | regularized (Qin and Rohe, 2013): (D_p + tau_p I)^-1/2 A (D_c + tau_c I)^-1/2, with tau = mean degree | yes |
+  | `pca` | A with its columns centered | no |
+  | `pca-normalized` | the normalized matrix with its columns centered | no |
+
+  `pca` vs. `pca-normalized` shows the effect of normalizing, and `svd` vs. `pca-normalized` the effect of centering. `svd-reg` keeps tiny, nearly disconnected groups from taking over top components.
+- **Analyze** checks which components are real and what they mean:
+  - **Noise comparison:** singular values against shuffled matrices with the same photo counts and collection sizes.
+  - **Stability:** subspace stability, plus the older single-vector check.
+  - **Scores:** effective numbers of photos and collections, and popularity correlations on raw and degree-adjusted scores.
+  - **Reading the components:** top collection titles and a photo gallery for each component.
 
 Run everything (stages whose outputs are already up to date are skipped):
 
@@ -53,3 +66,8 @@ conda run -n cse422 python scripts/run_pipeline.py          # add --force to rer
 All settings live in `src/config.py`, and every script accepts flags to override them, for example `--min-photo 10 --min-coll 10`, `--k 50`, `--method svd` or `--keep-topics`. Run the tests with `conda run -n cse422 pytest`.
 
 Code layout: `src/data.py` and `src/matrix.py` (cleaning and the matrix), `src/decompose/` (one file per method, all returning a `Decomposition`), `src/analysis/` (works for any method).
+
+## Future work
+
+- **Matching clusters across runs and methods** with the assignment problem: pair up clusters from two runs to maximize their overlap. This is a linear program whose optimal solution is integral (a perfect matching), so it can be solved exactly. The matched overlaps give a stability score for each cluster, not just for the whole clustering.
+- **Describing each cluster with a few keywords** using an L1-penalized (sparse) classifier that predicts cluster membership from collection titles or keywords. The penalty keeps only a small set of words with nonzero weight.

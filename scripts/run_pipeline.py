@@ -79,7 +79,7 @@ def decompose_status(cfg: Config) -> str | None:
 
 def analyze_status(cfg: Config) -> str | None:
     """Return why stage 3 must run, or None if it is up to date."""
-    files = [cfg.results_dir / "comparison.txt"]
+    files = [cfg.results_dir / "comparison.txt", cfg.results_dir / "null_comparison.png"]
     for method in cfg.methods:
         files += [cfg.method_dir(method) / f for f in ANALYSIS_FILES]
     gone = missing(files)

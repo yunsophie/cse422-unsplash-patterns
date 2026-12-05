@@ -55,8 +55,9 @@ def run_pipeline(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
         "--results-dir", str(tmp_path / "results"),
         "--min-photo", "2", "--min-coll", "2", "--k", "5",
         "--stability-splits", "2", "--stability-components", "3",
-        "--gallery-components", "3", "--fringe-components", "3",
-        "--popularity-components", "3", *extra,
+        "--gallery-components", "3", "--effective-components", "3",
+        "--title-components", "3", "--popularity-components", "3",
+        "--n-null", "2", "--subspace-splits", "2", "--subspace-m", "2", "3", *extra,
     ]
     return subprocess.run(cmd, capture_output=True, text=True, cwd=tmp_path)
 
@@ -70,12 +71,13 @@ def test_run_pipeline_end_to_end(tmp_path):
     results = tmp_path / "results"
     expected = [processed / f for f in
                 ("A.npz", "photo_ids.txt", "collections.csv", "photos.csv", "clean_config.json")]
-    expected += [results / "decomposition" / f"{m}.{ext}" for m in ("svd", "pca")
+    methods = ("svd", "svd-reg", "pca", "pca-normalized")
+    expected += [results / "decomposition" / f"{m}.{ext}" for m in methods
                  for ext in ("npz", "json")]
-    expected += [results / m / f for m in ("svd", "pca") for f in
+    expected += [results / m / f for m in methods for f in
                  ("scree.png", "patterns.html", "stability.txt", "summary.txt",
                   "analysis_config.json")]
-    expected.append(results / "comparison.txt")
+    expected += [results / "comparison.txt", results / "null_comparison.png"]
     for path in expected:
         assert path.exists(), f"missing {path}"
         assert path.stat().st_size > 0, f"empty {path}"
@@ -89,6 +91,13 @@ def test_run_pipeline_end_to_end(tmp_path):
     html = (results / "svd" / "patterns.html").read_text()
     assert "<script>alert" not in html
     assert "PASS" in (results / "svd" / "summary.txt").read_text()
+    summary = (results / "svd-reg" / "summary.txt").read_text()
+    for section in ("Singular values against noise", "Subspace stability",
+                    "single-vector stability (underrates near-equal components)",
+                    "Effective size", "Top collection titles", "information only"):
+        assert section in summary, section
+    comparison = (results / "comparison.txt").read_text()
+    assert all(m in comparison for m in methods)
 
     # Second run: everything is up to date and skipped.
     again = run_pipeline(tmp_path)
