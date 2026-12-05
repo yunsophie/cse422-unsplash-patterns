@@ -1,11 +1,20 @@
-"""patterns.html: what each component looks like.
+"""Stage 3: patterns.html, a web page showing what each component looks like.
 
-Moved from src/svd_patterns.py and src/pca.py. For each non-trivial component,
-shows the highest- and lowest-scoring collection titles (from Vt) and photos
-(from U), with photo information read from data/processed/photos.csv.
+Pipeline role: used by scripts/analyze.py, which passes the collection titles
+and the photo table from data/processed/photos.csv. Imports Decomposition
+from src/decompose/base.py and share_of_total from spectrum.py.
 
-All text from the data (collection titles, descriptions, URLs) is
-HTML-escaped. Only http(s) URLs are used for images and links.
+  gallery_html   builds the page: for each of the first non-trivial
+                 components, the highest- and lowest-scoring collection titles
+                 (from Vt) and photos (from U, as thumbnails linking to
+                 Unsplash)
+  write_gallery  writes gallery_html to a file
+  safe_url       keeps only http(s) URLs
+  thumbnail_url  adds ?w=160 to an image URL for a small thumbnail
+
+Moved from src/svd_patterns.py and src/pca.py. All text from the data
+(collection titles, descriptions, URLs) is HTML-escaped, including inside
+attributes, and only http(s) URLs are used for images and links.
 """
 
 from __future__ import annotations

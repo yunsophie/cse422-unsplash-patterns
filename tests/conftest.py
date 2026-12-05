@@ -1,4 +1,12 @@
-"""Shared helpers for the tests: small random and planted 0/1 matrices."""
+"""Shared test helpers: small random and planted 0/1 matrices.
+
+  planted_matrix   0/1 matrix with hidden groups of photos and collections
+  is_connected     whether the photo-collection graph is connected
+  random_01        fixture: 60 x 40 random 0/1 matrix, no empty rows/columns
+  planted          fixture: 80 x 60 planted matrix with 4 groups
+
+Run all tests from the project root with:  conda run -n cse422 pytest
+"""
 
 import numpy as np
 import pytest

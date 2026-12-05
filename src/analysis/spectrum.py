@@ -1,8 +1,25 @@
-"""Singular values, gaps, scree plot, sanity checks, and fringe-group counts.
+"""Stage 3: the spectrum of a Decomposition, and per-component checks.
 
-Component numbers in every table are 1-based, as in "component 2"; they count
-trivial components too, so for normalized SVD the first non-trivial component
-is component 2.
+Pipeline role: used by scripts/analyze.py (scree.png, summary.txt,
+comparison.txt); gallery.py uses share_of_total. Imports Decomposition from
+src/decompose/base.py.
+
+  share_of_total     each component's share of the total: variance explained
+                     (pca) or share of ||M||_F^2 (svd)
+  spectrum_table     one row per component: singular value, gap to the next
+                     one, whether it is trivial, and share of total
+  scree_plot         saves scree.png: singular value and share per component,
+                     trivial components in grey (moved from the old scripts)
+  svd_sanity_checks  for normalized SVD only: s[0] is 1 (within 1e-6), and
+                     U[:, 0] is proportional to sqrt(photo counts)
+                     (correlation above 0.999)
+  fringe_counts      for each of the first non-trivial components, how many
+                     photos have a large score, |U[i, j]| > 3 / sqrt(n_photos).
+                     A small count means the component is driven by a small
+                     fringe group rather than a broad theme.
+
+Component numbers in every table are 1-based and count trivial components,
+so for normalized SVD the first non-trivial component is component 2.
 """
 
 from __future__ import annotations

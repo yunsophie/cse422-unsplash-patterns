@@ -1,14 +1,34 @@
-"""All pipeline settings in one place.
+"""Pipeline settings: one Config dataclass that every script uses.
 
-Every script builds a :class:`Config` from these defaults and lets command-line
-flags override them::
+Pipeline role: shared by all three stages and by scripts/run_pipeline.py.
+Imports nothing from the project.
+
+Contents
+  Config            frozen dataclass of every setting, with defaults:
+                    paths (raw_dir, processed_dir, results_dir), cleaning
+                    (min_photo, min_coll, keep_topics), decomposition (k, seed,
+                    methods), and analysis sizes (fringe_*, popularity_*,
+                    stability_*, gallery_*). Also:
+                      decomposition_dir, method_dir(method)   output folders
+                      clean_settings(), decompose_settings(),
+                      analysis_settings()   the settings that determine each
+                                            stage's output
+  add_config_args   adds a command-line flag for every Config field
+  config_from_args  builds a Config from parsed flags; flags not given keep
+                    the defaults
+  write_json / read_json   helpers for the settings "stamp" files
+
+Stamp files: each stage writes the settings it used (data/processed/
+clean_config.json, results/decomposition/<method>.json,
+results/<method>/analysis_config.json). scripts/analyze.py uses them to refuse
+a decomposition made from different data, and scripts/run_pipeline.py uses
+them to decide which stages to skip.
+
+Example::
 
     parser = argparse.ArgumentParser()
     add_config_args(parser)
     cfg = config_from_args(parser.parse_args())
-
-Each stage records the settings it used in a small JSON "stamp" file, so later
-stages (and ``run_pipeline.py``) can tell which data they ran on.
 """
 
 from __future__ import annotations

@@ -1,8 +1,12 @@
-"""Stage 1: clean the raw Unsplash Lite files into the photo-by-collection matrix.
+"""Stage 1 of 3: clean the raw Unsplash Lite files into the photo-by-collection matrix.
 
 Run from the project root:
 
     conda run -n cse422 python scripts/clean.py --min-photo 5 --min-coll 5
+
+Uses src/data.py (reading, cleaning, filtering), src/matrix.py (building the
+matrix, largest component, saving) and src/config.py (settings). The next
+stage is scripts/decompose.py.
 
 Reads collections.tsv* and photos.tsv* from the raw folder (default
 data/unsplash-lite/). Drops missing IDs and duplicate pairs, drops Unsplash

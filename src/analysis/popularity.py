@@ -1,4 +1,14 @@
-"""How much each component tracks photo popularity."""
+"""Stage 3: how much each component simply tracks photo popularity.
+
+Pipeline role: used by scripts/analyze.py (summary.txt, comparison.txt).
+Imports Decomposition from src/decompose/base.py.
+
+  popularity_correlations  Spearman correlation between each photo's number of
+                           collections and its |score| on each of the first
+                           non-trivial components. Close to 1 means the
+                           component mostly picks out popular photos rather
+                           than a theme.
+"""
 
 from __future__ import annotations
 

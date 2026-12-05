@@ -1,13 +1,18 @@
-"""Stage 2: decompose the cleaned matrix with SVD and/or PCA.
+"""Stage 2 of 3: decompose the cleaned matrix with SVD and/or PCA.
 
 Run from the project root:
 
     conda run -n cse422 python scripts/decompose.py --method all --k 30
 
+Uses src/matrix.py (load_processed), src/decompose/ (METHODS, save) and
+src/config.py (settings). The previous stage is scripts/clean.py; the next is
+scripts/analyze.py.
+
 Reads the processed folder written by scripts/clean.py (default
-data/processed/). For each method, writes to results/decomposition/:
+data/processed/). For each method in --method, writes to results/decomposition/:
     <method>.npz    the Decomposition (U, s, Vt, n_trivial, extra values)
-    <method>.json   the settings used (k, seed) and the cleaning settings
+    <method>.json   the settings used (k, seed), the cleaning settings of the
+                    data it ran on, and the run time
 """
 
 from __future__ import annotations
