@@ -52,4 +52,37 @@ conda run -n cse422 python scripts/run_pipeline.py          # add --force to rer
 
 All settings live in `src/config.py`, and every script accepts flags to override them, for example `--min-photo 10 --min-coll 10`, `--k 50`, `--method svd` or `--keep-topics`. Run the tests with `conda run -n cse422 pytest`.
 
-Code layout: `src/data.py` and `src/matrix.py` (cleaning and the matrix), `src/decompose/` (one file per method, all returning a `Decomposition`), `src/analysis/` (works for any method).
+## Code layout
+
+```
+src/
+  config.py            all settings (one Config dataclass) and the command-line flags for them
+  data.py              stage 1: read the raw TSV files, drop missing IDs/duplicates/topics, filter_pairs
+  matrix.py            stage 1: build the sparse 0/1 matrix, keep the largest connected component,
+                       save and load everything in data/processed/
+  decompose/           stage 2: every method has fit(A, k, seed) -> Decomposition
+    base.py              Decomposition dataclass, shared truncated-SVD helper (top_svd), save/load
+    svd.py               "svd": normalized matrix D_p^-1/2 A D_c^-1/2 (component 1 is trivial)
+    pca.py               "pca": A with columns centered, via a LinearOperator (never dense)
+    __init__.py          METHODS = {"svd": svd.fit, "pca": pca.fit}
+  analysis/            stage 3: functions take a Decomposition and work for any method
+    spectrum.py          singular values, gaps, scree plot, SVD sanity checks, fringe counts
+    popularity.py        how much each component tracks photo popularity (Spearman)
+    stability.py         split-half stability (takes the fit function as an argument)
+    gallery.py           patterns.html: top and bottom collections and photos per component
+scripts/
+  clean.py             stage 1   data/unsplash-lite/  -> data/processed/
+  decompose.py         stage 2   data/processed/      -> results/decomposition/
+  analyze.py           stage 3   results/decomposition/ -> results/<method>/, results/comparison.txt
+  run_pipeline.py      runs the three stages, skipping up-to-date ones (--force reruns all)
+tests/
+  test_cleaning.py     stage 1     test_decompose.py   stage 2
+  test_analysis.py     stage 3     test_pipeline.py    end to end on a generated dataset
+```
+
+Rules that keep the stages independent:
+- Only `data.py` reads the raw files. `matrix.py` owns the file formats in `data/processed/`.
+- A method in `decompose/` takes a matrix and returns a `Decomposition`, with no file reading or cleaning. To add a method, add a file with a `fit` function and register it in `METHODS`.
+- Functions in `analysis/` skip the first `n_trivial` components of a `Decomposition`, so they work for any method.
+
+Every file starts with a docstring saying which stage it belongs to, what uses it, and what each function does.

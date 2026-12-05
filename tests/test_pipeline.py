@@ -1,4 +1,11 @@
-"""End-to-end test: run_pipeline.py on a tiny generated raw dataset."""
+"""End-to-end test of scripts/run_pipeline.py on a tiny generated dataset.
+
+Writes collections.tsv000 and photos.tsv000 in the Unsplash Lite format to a
+temporary folder (including a duplicate, a topic, and titles with a tab, a
+line break, "NA" and HTML), runs all three stages, and checks that every
+output file is created. Then checks that a second run skips every stage, and
+that changing --k reruns only decompose and analyze.
+"""
 
 import subprocess
 import sys

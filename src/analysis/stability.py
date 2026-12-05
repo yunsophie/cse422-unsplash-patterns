@@ -1,8 +1,19 @@
-"""Split-half stability: do the components come back on independent data?
+"""Stage 3: split-half stability, i.e. do the components come back on independent data?
+
+Pipeline role: used by scripts/analyze.py (stability.txt, summary.txt,
+comparison.txt), which passes METHODS[method] as ``fit``, so the same code
+works for every method. Imports Decomposition from src/decompose/base.py.
+
+  split_half            split the collections into two random halves and keep
+                        photos present in both
+  best_matches          for each half-1 component, the best |cosine| match
+                        among half-2 components
+  split_half_stability  repeats this for n_splits seeds and averages
+                        -> StabilityResult
+  StabilityResult       table (one row per component) and the size of each split
 
 Moved from the stability check in src/svd_patterns.py and src/pca.py, and
-generalized so it takes the fit function as an argument (works for any method
-in src/decompose/).
+generalized to take the fit function as an argument.
 
 For each split:
   1. Split the collections into two random halves.

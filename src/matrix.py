@@ -1,18 +1,32 @@
-"""Build, trim, save, and load the photo-by-collection matrix.
+"""Stage 1, part 2: the photo-by-collection matrix, its graph, and data/processed/.
 
-``A[i, j] = 1.0`` if photo ``photo_ids[i]`` is in collection
-``collection_ids[j]``, else 0. ``A`` is a ``scipy.sparse`` CSR matrix.
+Pipeline role: scripts/clean.py uses it to build and save the matrix;
+scripts/decompose.py and scripts/analyze.py use load_processed to read it
+back. Imports column-name constants from src/data.py.
 
-Files written by :func:`save_matrix` (in ``out_dir``):
+The matrix: A[i, j] = 1.0 if photo photo_ids[i] is in collection
+collection_ids[j], else 0. A is a scipy.sparse CSR matrix; rows and columns
+are in sorted ID order.
 
-- ``A.npz``: the matrix (``scipy.sparse.save_npz``)
-- ``photo_ids.txt``: one photo ID per line, in row order
-- ``collections.csv``: ``collection_id, collection_title, n_photos``, in column order
+Building and trimming
+  PhotoCollectionMatrix  A plus its row labels (photo_ids) and column labels
+                         (collection_ids, collection_titles); shape, nnz,
+                         density, row/column sums, and check() for matching sizes
+  build_matrix           cleaned rows -> PhotoCollectionMatrix; every entry is
+                         exactly 1, even for duplicate rows
+  bipartite_components   connected components of the photo-collection graph
+                         (photos and collections are nodes, each 1 is an edge),
+                         using scipy.sparse.csgraph.connected_components
+  largest_component      keep only the component with the most nodes
+  subset                 restrict the matrix and its labels to chosen rows/columns
 
-Stage 1 (``scripts/clean.py``) also writes ``photos.csv`` (photo information
-for the gallery, in row order; see :func:`save_photo_info`) and
-``clean_config.json`` (the settings used). :func:`load_processed` reads all of
-it back.
+Files in data/processed/ (save function -> load function)
+  A.npz, photo_ids.txt,     save_matrix -> load_matrix
+  collections.csv             (load checks the labels match the matrix shape)
+  photos.csv                save_photo_info -> load_photo_info
+                              (load checks rows are in matrix row order)
+  clean_config.json         written by scripts/clean.py (settings used)
+  load_processed            loads all of the above into a Processed object
 """
 
 from __future__ import annotations

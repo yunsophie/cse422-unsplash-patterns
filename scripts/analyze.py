@@ -1,16 +1,23 @@
-"""Stage 3: analyze each decomposition (plots, gallery, reports).
+"""Stage 3 of 3: analyze each decomposition (plots, gallery, reports).
 
 Run from the project root:
 
     conda run -n cse422 python scripts/analyze.py --method all
 
+Uses src/analysis/ (every report), src/decompose/ (load, and METHODS for the
+stability refits), src/matrix.py (load_processed) and src/config.py. The
+previous stage is scripts/decompose.py.
+
 Reads the processed folder (default data/processed/) and
-results/decomposition/<method>.npz. For each method, writes to results/<method>/:
+results/decomposition/<method>.npz. Stops with an error if a decomposition
+does not match the processed data (different shape or cleaning settings).
+
+For each method, writes to results/<method>/:
     scree.png             singular values and share of total per component
     patterns.html         top/bottom collections and photos per component
     stability.txt         split-half stability per component
-    summary.txt           singular values, gaps, sanity checks (svd), fringe
-                          counts, popularity correlations, stability
+    summary.txt           singular values, gaps, sanity checks (svd only),
+                          fringe counts, popularity correlations, stability
     analysis_config.json  the settings used
 Also writes results/comparison.txt with the methods side by side.
 """

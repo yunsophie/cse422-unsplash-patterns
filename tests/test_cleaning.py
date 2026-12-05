@@ -1,6 +1,11 @@
-"""Tests for loading, cleaning, filtering, and building the matrix.
+"""Tests for stage 1: src/data.py and src/matrix.py.
 
-Run from the project root with:  conda run -n cse422 python -m pytest
+Covers reading (IDs kept as strings, quoted line breaks, missing columns),
+dropping missing IDs, duplicates and topics, filter_pairs (including a case
+that needs a second pass), building the matrix (every entry 1, row/column
+order), the largest connected component, and save/load.
+
+Run from the project root with:  conda run -n cse422 pytest
 """
 
 import numpy as np
