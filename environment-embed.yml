@@ -1,0 +1,19 @@
+# Separate environment for computing CLIP image embeddings (scripts/embed.py),
+# so the main "cse422" environment stays light.
+#   conda env create -f environment-embed.yml
+#   conda run -n cse422-embed python scripts/embed.py
+name: cse422-embed
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pytorch
+  - torchvision  # required by open_clip_torch; from conda-forge so it matches pytorch
+  - numpy
+  - pandas
+  - pillow
+  - requests
+  - tqdm
+  - pip
+  - pip:
+      - open_clip_torch
