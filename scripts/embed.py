@@ -13,7 +13,9 @@ Reads (written by scripts/clean.py):
 
 Steps:
   1. Download a small version of each photo (image URL + "?w=224&q=80"), with
-     at most 8 parallel downloads, a 20-second timeout and 2 retries. Images
+     at most 8 parallel downloads, a 20-second timeout and 2 retries. Only
+     https://images.unsplash.com URLs are downloaded, and redirects are not
+     followed; any other URL is recorded as "skipped: unexpected host". Images
      are cached in data/embeddings/images/<photo_id>.jpg, so a rerun only
      downloads what is missing. Failures are not cached and are retried on
      the next run.
@@ -49,14 +51,16 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import numpy as np
 import pandas as pd
 import requests
-from tqdm import tqdm
 
 ROOT = Path(__file__).resolve().parents[1]
 URL_SUFFIX = "w=224&q=80"
+ALLOWED_HOST = "images.unsplash.com"
+SKIPPED_HOST = "skipped: unexpected host"
 PHOTO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")  # also keeps file names safe
 RETRY_STATUS = {429, 500, 502, 503, 504}
 
@@ -102,10 +106,28 @@ def load_photos(processed_dir: Path, limit: int | None) -> tuple[list[str], list
     return ids, [url_by_id[pid] for pid in ids]
 
 
+def is_allowed_url(image_url: str) -> bool:
+    """True if the URL is https and its host is exactly images.unsplash.com.
+
+    The whole network location must equal the host, so URLs with a port, a
+    user name (``https://images.unsplash.com@other.site/``) or a look-alike
+    host (``https://images.unsplash.company``) are rejected.
+    """
+    try:
+        parts = urlsplit(image_url)
+    except ValueError:
+        return False
+    return parts.scheme == "https" and parts.netloc == ALLOWED_HOST
+
+
 def download_url(image_url: str) -> str:
-    """Small-image URL: the image URL with ?w=224&q=80 added."""
-    if not image_url.startswith("https://"):
-        raise ValueError(f"not an https URL: {image_url!r}")
+    """Small-image URL: the image URL with ?w=224&q=80 added.
+
+    Raises ValueError("skipped: unexpected host") for URLs that fail
+    :func:`is_allowed_url`.
+    """
+    if not is_allowed_url(image_url):
+        raise ValueError(SKIPPED_HOST)
     return f"{image_url}{'&' if '?' in image_url else '?'}{URL_SUFFIX}"
 
 
@@ -138,10 +160,10 @@ def download_one(photo_id: str, image_url: str, cache_dir: Path, timeout: float,
     interrupted download never leaves a broken cached file.
     """
     try:
+        url = download_url(image_url)  # checked first: never use a disallowed URL
         path = cache_path(cache_dir, photo_id)
         if path.exists() and path.stat().st_size > 0:
             return None
-        url = download_url(image_url)
     except ValueError as e:
         return str(e)
     error = "unknown error"
@@ -149,7 +171,7 @@ def download_one(photo_id: str, image_url: str, cache_dir: Path, timeout: float,
         if attempt:
             time.sleep(attempt)
         try:
-            r = _session().get(url, timeout=timeout)
+            r = _session().get(url, timeout=timeout, allow_redirects=False)
             if r.status_code != 200:
                 error = f"HTTP {r.status_code}"
                 if r.status_code in RETRY_STATUS:
@@ -172,6 +194,8 @@ def download_one(photo_id: str, image_url: str, cache_dir: Path, timeout: float,
 def download_all(ids, urls, cache_dir: Path, workers: int, timeout: float,
                  retries: int) -> dict[str, str]:
     """Download every photo not yet cached. Returns {photo_id: error} for failures."""
+    from tqdm import tqdm
+
     cache_dir.mkdir(parents=True, exist_ok=True)
     errors = {}
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -256,6 +280,7 @@ def embed_all(ids, cache_dir, download_errors, args, device, out_dir):
     """Embed every downloaded photo. Returns (embeddings, {photo_id: error})."""
     import open_clip
     import torch
+    from tqdm import tqdm
 
     model, _, preprocess = open_clip.create_model_and_transforms(
         args.model, pretrained=args.pretrained, device=device)
