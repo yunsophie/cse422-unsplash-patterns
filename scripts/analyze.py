@@ -42,6 +42,7 @@ from src.analysis.popularity import popularity_correlations  # noqa: E402
 from src.analysis.scores import degree_adjusted, effective_sizes  # noqa: E402
 from src.analysis.spectrum import (  # noqa: E402
     null_comparison_plot,
+    popularity_component_info,
     scree_plot,
     spectrum_table,
     svd_reg_info,
@@ -121,6 +122,8 @@ def analyze_method(cfg: Config, data: Processed, method: str) -> dict:
 
     null = null_spectrum(A, fit, decomp.k, cfg.n_null, cfg.seed)
     pa, pa_summary = parallel_analysis(decomp.s, null, decomp.n_trivial)
+    pop_info = (popularity_component_info(decomp, photo_counts, pa)
+                if method == "pca" else None)
     print(f"[{method}] null: {cfg.n_null} shuffled matrices in {null.seconds:.1f}s; "
           f"{pa_summary['n_above']} components above noise "
           f"({pa_summary['n_leading']} leading)")
@@ -175,6 +178,18 @@ def analyze_method(cfg: Config, data: Processed, method: str) -> dict:
             f"(|s1 - 1| <= 1e-6: {'PASS' if sanity['top_singular_value_ok'] else 'FAIL'})",
             f"corr(U[:,0], sqrt(photo counts)) = {sanity['u0_sqrt_count_corr']:.6f}  "
             f"(> 0.999: {'PASS' if sanity['u0_sqrt_count_corr_ok'] else 'FAIL'})",
+            "",
+        ]
+    if pop_info is not None:
+        lines += [
+            "== pca component 1: popularity component (treated as trivial, n_trivial = 1) ==",
+            f"corr(U[:,0], photo count) = {pop_info['corr_with_photo_count']:.3f}",
+            f"singular value {pop_info['singular_value']:.2f} vs noise maximum at rank 1 "
+            f"{pop_info['null_max']:.2f}: "
+            f"{'below' if pop_info['below_noise_max'] else 'above'} the noise maximum",
+            "In shuffled matrices with the same counts, popularity is the only structure and "
+            "forms an even larger first component, so component 1 is a popularity component, "
+            "not a theme. 'Leading above noise' is counted from component 2.",
             "",
         ]
     if reg_info is not None:

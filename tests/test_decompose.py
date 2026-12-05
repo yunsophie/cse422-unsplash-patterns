@@ -20,7 +20,7 @@ def test_pca_matches_dense_centered_svd(random_01):
     assert d.extra["total_variance"] == pytest.approx((centered ** 2).sum(), abs=1e-8)
     np.testing.assert_allclose(d.extra["variance_explained"],
                                expected ** 2 / (centered ** 2).sum(), atol=1e-10)
-    assert d.n_trivial == 0
+    assert d.n_trivial == 1  # component 1 is the popularity component
 
 
 def test_pca_operator_matches_dense_products(random_01):
