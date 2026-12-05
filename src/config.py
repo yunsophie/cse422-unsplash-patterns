@@ -57,6 +57,25 @@ class Config:
     gallery_photos: int = 12  # photos shown per side (high / low) of a component
     gallery_collections: int = 10  # collection titles shown per side
 
+    # Clustering (scripts/cluster.py)
+    cluster_methods: tuple[str, ...] = ("svd-reg", "svd", "pca")
+    cluster_k_candidates: tuple[int, ...] = (6, 8, 10, 12, 15, 20)
+    cluster_k_method: str = "svd-reg"  # the method K is chosen with
+    cluster_k_tol: float = 0.02  # within this of the best stability -> smaller K
+    cluster_splits: int = 5  # random split-halves for cluster stability (ARI)
+    cluster_n_init: int = 20  # k-means restarts
+    cluster_top_words: int = 10
+    cluster_top_collections: int = 5
+    cluster_gallery_photos: int = 20
+    coherence_pairs: int = 2000  # random photo pairs per cluster (keyword Jaccard)
+    coherence_baseline_groups: int = 5  # random groups for the Jaccard baseline
+
+    # Visual test (scripts/visual_test.py); the label thresholds are fixed
+    # constants in src/analysis/visual.py, not settings.
+    visual_folds: int = 5
+    visual_bootstrap: int = 1000
+    visual_min_collections: int = 10  # robustness check: photos in >= this many
+
     @property
     def decomposition_dir(self) -> Path:
         return self.results_dir / "decomposition"
@@ -90,6 +109,14 @@ class Config:
         settings["subspace_m"] = list(self.subspace_m)  # a list, as in the JSON stamp
         return settings
 
+    @property
+    def clusters_dir(self) -> Path:
+        return self.results_dir / "clusters"
+
+    @property
+    def visual_dir(self) -> Path:
+        return self.results_dir / "visual"
+
     def to_dict(self) -> dict:
         d = asdict(self)
         return {k: (str(v) if isinstance(v, Path) else list(v) if isinstance(v, tuple) else v)
@@ -117,6 +144,13 @@ def add_config_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
                    help=f"shuffled matrices for the noise comparison (default {d.n_null})")
     g.add_argument("--subspace-m", type=int, nargs="+",
                    help=f"subspace stability dimensions (default {' '.join(map(str, d.subspace_m))})")
+    g.add_argument("--cluster-methods", nargs="+", help=f"default {' '.join(d.cluster_methods)}")
+    g.add_argument("--cluster-k-candidates", type=int, nargs="+",
+                   help=f"default {' '.join(map(str, d.cluster_k_candidates))}")
+    for name in ["cluster_splits", "cluster_n_init", "coherence_pairs", "visual_folds",
+                 "visual_bootstrap", "visual_min_collections"]:
+        g.add_argument("--" + name.replace("_", "-"), type=int,
+                       help=f"default {getattr(d, name)}")
     for name in ["effective_components", "title_components", "title_count",
                  "popularity_components", "stability_splits", "stability_components",
                  "subspace_splits", "gallery_components", "gallery_photos",
