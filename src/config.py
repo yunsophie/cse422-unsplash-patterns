@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-METHOD_CHOICES = ("svd", "pca")
+METHOD_CHOICES = ("svd", "svd-reg", "pca", "pca-normalized")
 
 
 @dataclass(frozen=True)
@@ -41,13 +41,18 @@ class Config:
     k: int = 30  # number of components
     seed: int = 0
     methods: tuple[str, ...] = METHOD_CHOICES
+    reg_scale: float = 1.0  # svd-reg: tau = reg_scale * mean degree
 
     # Stage 3: analysis
-    fringe_components: int = 10  # non-trivial components checked for fringe groups
-    fringe_multiplier: float = 3.0  # "large score" means |U[i, j]| > this / sqrt(n_photos)
+    n_null: int = 10  # shuffled matrices for the comparison against noise
+    effective_components: int = 10  # non-trivial components: effective sizes
+    title_components: int = 10  # non-trivial components: top collection titles
+    title_count: int = 5  # titles listed per sign (positive / negative)
     popularity_components: int = 5  # non-trivial components checked against popularity
-    stability_splits: int = 3  # random split-halves to average over
-    stability_components: int = 20  # non-trivial components compared across halves
+    stability_splits: int = 3  # single-vector stability: random split-halves
+    stability_components: int = 20  # single-vector stability: components compared
+    subspace_splits: int = 5  # subspace stability: random split-halves
+    subspace_m: tuple[int, ...] = (2, 5, 10, 20)  # subspace stability: dimensions
     gallery_components: int = 20  # non-trivial components shown in patterns.html
     gallery_photos: int = 12  # photos shown per side (high / low) of a component
     gallery_collections: int = 10  # collection titles shown per side
@@ -71,16 +76,19 @@ class Config:
 
     def decompose_settings(self) -> dict:
         """Settings that determine one method's decomposition."""
-        return {"k": self.k, "seed": self.seed}
+        return {"k": self.k, "seed": self.seed, "reg_scale": self.reg_scale}
 
     def analysis_settings(self) -> dict:
         """Settings that determine the analysis output."""
         names = [
-            "fringe_components", "fringe_multiplier", "popularity_components",
-            "stability_splits", "stability_components", "gallery_components",
-            "gallery_photos", "gallery_collections", "seed",
+            "n_null", "effective_components", "title_components", "title_count",
+            "popularity_components", "stability_splits", "stability_components",
+            "subspace_splits", "gallery_components", "gallery_photos",
+            "gallery_collections", "seed",
         ]
-        return {n: getattr(self, n) for n in names}
+        settings = {n: getattr(self, n) for n in names}
+        settings["subspace_m"] = list(self.subspace_m)  # a list, as in the JSON stamp
+        return settings
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -103,12 +111,18 @@ def add_config_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     g.add_argument("--seed", type=int, help=f"random seed (default {d.seed})")
     g.add_argument("--method", choices=[*METHOD_CHOICES, "all"],
                    help="which decomposition(s) to run (default all)")
-    for name in ["fringe_components", "popularity_components", "stability_splits",
-                 "stability_components", "gallery_components", "gallery_photos",
+    g.add_argument("--reg-scale", type=float,
+                   help=f"svd-reg: tau = reg_scale * mean degree (default {d.reg_scale})")
+    g.add_argument("--n-null", type=int,
+                   help=f"shuffled matrices for the noise comparison (default {d.n_null})")
+    g.add_argument("--subspace-m", type=int, nargs="+",
+                   help=f"subspace stability dimensions (default {' '.join(map(str, d.subspace_m))})")
+    for name in ["effective_components", "title_components", "title_count",
+                 "popularity_components", "stability_splits", "stability_components",
+                 "subspace_splits", "gallery_components", "gallery_photos",
                  "gallery_collections"]:
         g.add_argument("--" + name.replace("_", "-"), type=int,
                        help=f"default {getattr(d, name)}")
-    g.add_argument("--fringe-multiplier", type=float, help=f"default {d.fringe_multiplier}")
     return parser
 
 
@@ -118,7 +132,7 @@ def config_from_args(args: argparse.Namespace) -> Config:
     for f in fields(Config):
         value = getattr(args, f.name, None)
         if value is not None:
-            overrides[f.name] = value
+            overrides[f.name] = tuple(value) if isinstance(value, list) else value
     method = getattr(args, "method", None)
     if method is not None:
         overrides["methods"] = METHOD_CHOICES if method == "all" else (method,)
