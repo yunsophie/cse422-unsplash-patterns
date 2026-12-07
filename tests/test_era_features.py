@@ -234,3 +234,58 @@ def test_decimal_year():
     assert y[1] == pytest.approx(2018.5, abs=1e-3)
     assert 2020.99 < y[2] < 2021.0
     assert np.isnan(y[3])
+
+
+# --- post-hoc follow-up helpers and merged camera makes ------------------------------
+
+
+def test_merged_makes_combine_spellings():
+    photos = pd.DataFrame({
+        "photo_id": ["a", "b", "c", "d", "e", "f"],
+        "photo_width": ["10"] * 6, "photo_height": ["10"] * 6, "photo_featured": ["t"] * 6,
+        "exif_camera_make": ["NIKON CORPORATION", "Nikon", "Olympus Imaging Corp.",
+                             "OLYMPUS CORPORATION", "Fuji Photo Film Co., Ltd.", "FUJIFILM"],
+    })
+    ids = list(photos["photo_id"])
+    merged = file_features(photos, ids, merge_makes=True)
+    assert make_columns(merged) == ["make_fujifilm", "make_nikon", "make_olympus",
+                                    "make_other", "make_missing"]
+    assert (merged[make_columns(merged)].sum(axis=1) == 1).all()
+    assert merged["make_nikon"].sum() == 2 and merged["make_olympus"].sum() == 2
+    # default is unchanged: no merging
+    assert "make_nikon_corporation" in make_columns(file_features(photos, ids))
+
+
+def test_year_quarter_and_one_hot():
+    from src.analysis.era_posthoc import one_hot, year_quarter
+
+    yq = year_quarter(["2019-01-15 10:00:00", "2019-07-01 00:00:00.5",
+                       "2018-12-31 23:59:59", None])
+    assert list(yq) == ["2019Q1", "2019Q3", "2018Q4", None]
+    X, cats = one_hot(yq)
+    assert cats == ["2018Q4", "2019Q1", "2019Q3"]
+    assert np.array_equal(X[:3], [[0, 1, 0], [0, 0, 1], [1, 0, 0]])
+    assert np.isnan(X[3]).all()
+
+
+def test_keyword_collections_whole_word():
+    from src.analysis.era_posthoc import keyword_collections
+
+    titles = ["New photos", "newborn", "renew", "NEW", "brand-new", "feed", "feedback", None]
+    assert keyword_collections(titles, "new").tolist() == [True, False, False, True, True,
+                                                          False, False, False]
+    assert keyword_collections(titles, "feed").tolist() == [False] * 5 + [True, False, False]
+
+
+def test_top_loadings_and_extremes():
+    from src.analysis.era_posthoc import extreme_photo_median, top_loadings
+
+    t = top_loadings(np.array([0.5, -0.9, 0.1, -0.2, 0.7]), [" a", "b", "c", "d", "e"],
+                     [5, 6, 7, 8, 9], n=2)
+    assert list(t[t.side == "positive"]["title"]) == ["e", "a"]
+    assert list(t[t.side == "negative"]["title"]) == ["b", "d"]
+    assert list(t[t.side == "negative"]["size"]) == [6, 8]
+    scores = np.arange(10, dtype=float)
+    years = np.array([2015, 2015, 2016, 9, 9, 9, 9, 2020, 2021, 2021], dtype=float)
+    e = extreme_photo_median(scores, years, n=3)
+    assert e == {"high": 2021.0, "low": 2015.0, "n": 3}

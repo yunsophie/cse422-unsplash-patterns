@@ -20,6 +20,11 @@ row per photo in photo_ids.txt order, with a photo_id column and:
                         then make_other and
                         make_missing (empty field). Exactly one is 1 per photo.
 
+With ``merge_makes=True`` (``--merge-makes``), spellings of the same maker
+are merged first (MAKE_ALIASES: nikon corporation -> nikon, the three Olympus
+spellings -> olympus, fuji photo film co., ltd. -> fujifilm). Off by default,
+so the original era-test results reproduce.
+
 These are properties of the file, not of what the photo shows. No time column
 is included on purpose: the era test compares these against upload date.
 """
@@ -36,13 +41,24 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 
 TOP_MAKES = 20
+#: Spellings of the same camera maker (after lowercasing and stripping).
+MAKE_ALIASES = {
+    "nikon corporation": "nikon",
+    "olympus corporation": "olympus",
+    "olympus imaging corp.": "olympus",
+    "fuji photo film co., ltd.": "fujifilm",
+}
 SOURCE_COLUMNS = ["photo_width", "photo_height", "photo_featured", "exif_camera_make"]
 
 
-def clean_make(values: pd.Series) -> pd.Series:
-    """Lowercase and strip camera makes; empty or missing -> NaN."""
+def clean_make(values: pd.Series, merge: bool = False) -> pd.Series:
+    """Lowercase and strip camera makes; empty or missing -> NaN.
+
+    With ``merge``, spellings in MAKE_ALIASES are replaced by one name.
+    """
     s = values.astype("string").str.strip().str.lower()
-    return s.where(s.notna() & (s != ""), pd.NA)
+    s = s.where(s.notna() & (s != ""), pd.NA)
+    return s.replace(MAKE_ALIASES) if merge else s
 
 
 def make_column_name(make: str) -> str:
@@ -50,7 +66,8 @@ def make_column_name(make: str) -> str:
     return "make_" + re.sub(r"[^a-z0-9]+", "_", make).strip("_")
 
 
-def file_features(photos: pd.DataFrame, photo_ids, top_makes: int = TOP_MAKES) -> pd.DataFrame:
+def file_features(photos: pd.DataFrame, photo_ids, top_makes: int = TOP_MAKES,
+                  merge_makes: bool = False) -> pd.DataFrame:
     """File and camera features for ``photo_ids``, in that order (see the module docstring).
 
     ``photos`` is the raw photos table (src.data.read_photos). The top makes
@@ -77,7 +94,7 @@ def file_features(photos: pd.DataFrame, photo_ids, top_makes: int = TOP_MAKES) -
     out["featured"] = np.where(featured.isna(), np.nan,
                                (featured == "t").astype(float)).astype(float)
 
-    make = clean_make(p["exif_camera_make"])
+    make = clean_make(p["exif_camera_make"], merge=merge_makes)
     counts = make.value_counts()
     ranked = sorted(counts.index, key=lambda m: (-counts[m], m))  # ties: alphabetical
     top = ranked[:top_makes]
@@ -104,12 +121,19 @@ def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--raw-dir", type=Path, default=ROOT / "data" / "unsplash-lite")
     p.add_argument("--processed-dir", type=Path, default=ROOT / "data" / "processed")
-    p.add_argument("--out", type=Path, default=ROOT / "data" / "embeddings" / "file_features.csv")
+    p.add_argument("--out", type=Path, default=None,
+                   help="default data/embeddings/file_features.csv "
+                        "(file_features_merged.csv with --merge-makes)")
+    p.add_argument("--merge-makes", action="store_true",
+                   help="merge spellings of the same camera maker (MAKE_ALIASES)")
     args = p.parse_args(argv)
+    if args.out is None:
+        name = "file_features_merged.csv" if args.merge_makes else "file_features.csv"
+        args.out = ROOT / "data" / "embeddings" / name
 
     ids = (args.processed_dir / "photo_ids.txt").read_text(encoding="utf-8").splitlines()
     photos = read_photos(find_photo_files(args.raw_dir))
-    df = file_features(photos, ids)
+    df = file_features(photos, ids, merge_makes=args.merge_makes)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.out, index=False)
     sums = df[make_columns(df)].sum(axis=1)
