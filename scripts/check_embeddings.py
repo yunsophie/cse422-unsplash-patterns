@@ -24,6 +24,14 @@ is the cosine similarity.
 Prints and writes results/embeddings_check.txt: both means, the difference
 (with a z-score), and the fraction of same-collection pairs whose similarity
 is above the median random pair.
+
+Other embeddings (e.g. DINOv2 from scripts/embed_dinov2.py):
+    --ids PATH        the row-ID file, if it is not <embeddings stem>_ids.txt
+    --normalize       scale rows to unit length first (for raw features)
+    --compare PATH    a second, unit-length embedding (with <stem>_ids.txt);
+                      also report the Pearson and Spearman correlation between
+                      the two embeddings' similarities over the same random pairs
+The pairs are drawn the same way with or without these options.
 """
 
 from __future__ import annotations
@@ -44,17 +52,24 @@ def parse_args(argv=None) -> argparse.Namespace:
                    default=ROOT / "data" / "embeddings" / "clip_vitb32.npy")
     p.add_argument("--pairs", type=int, default=100_000, help="pairs of each kind")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--ids", type=Path, default=None,
+                   help="row-ID file (default <embeddings stem>_ids.txt)")
+    p.add_argument("--normalize", action="store_true",
+                   help="scale embedding rows to unit length first")
+    p.add_argument("--compare", type=Path, default=None,
+                   help="second unit-length embedding to correlate similarities with")
     p.add_argument("--out", type=Path, default=ROOT / "results" / "embeddings_check.txt")
     return p.parse_args(argv)
 
 
-def load_inputs(processed_dir: Path, emb_path: Path):
+def load_inputs(processed_dir: Path, emb_path: Path, ids_path: Path | None = None):
     """Embeddings and the matching rows of A, after checking the row order.
 
     The embeddings may cover only the first N photos (scripts/embed.py --limit).
     """
     E = np.load(emb_path)
-    emb_ids = emb_path.with_name(emb_path.stem + "_ids.txt").read_text().splitlines()
+    ids_path = ids_path or emb_path.with_name(emb_path.stem + "_ids.txt")
+    emb_ids = ids_path.read_text().splitlines()
     photo_ids = (processed_dir / "photo_ids.txt").read_text().splitlines()
     n = len(emb_ids)
     if emb_ids != photo_ids[:n] or E.shape[0] != n:
@@ -77,23 +92,38 @@ def same_collection_pairs(A_valid: sp.csc_matrix, E: np.ndarray, n_pairs: int,
     return sims, len(eligible)
 
 
-def random_pairs(E: np.ndarray, n_pairs: int, rng: np.random.Generator) -> np.ndarray:
-    """Cosine similarity of random pairs of two different photos."""
+def random_pairs(E: np.ndarray, n_pairs: int, rng: np.random.Generator,
+                 return_index: bool = False):
+    """Cosine similarity of random pairs of two different photos (and their rows)."""
     i = rng.integers(0, len(E), n_pairs)
     j = rng.integers(0, len(E) - 1, n_pairs)
     j[j >= i] += 1
-    return np.einsum("ij,ij->i", E[i], E[j])
+    sims = np.einsum("ij,ij->i", E[i], E[j])
+    return (sims, i, j) if return_index else sims
+
+
+def unit_rows(E: np.ndarray) -> np.ndarray:
+    """Rows scaled to unit length (NaN rows stay NaN)."""
+    return E / np.linalg.norm(E, axis=1, keepdims=True)
 
 
 def main(argv=None) -> None:
     args = parse_args(argv)
     rng = np.random.default_rng(args.seed)
-    E, A = load_inputs(args.processed_dir, args.embeddings)
+    E, A = load_inputs(args.processed_dir, args.embeddings, args.ids)
+    if args.normalize:
+        E = unit_rows(E)
     valid = ~np.isnan(E).any(axis=1)
+    F = None
+    if args.compare is not None:
+        F, _ = load_inputs(args.processed_dir, args.compare)
+        if F.shape[0] != E.shape[0]:
+            raise ValueError("--compare embedding has a different number of rows")
+        valid &= ~np.isnan(F).any(axis=1)
     Ev, Av = E[valid], A[valid]
 
     same, n_colls = same_collection_pairs(Av, Ev, args.pairs, rng)
-    rand = random_pairs(Ev, args.pairs, rng)
+    rand, ri, rj = random_pairs(Ev, args.pairs, rng, return_index=True)
     diff = same.mean() - rand.mean()
     z = diff / np.sqrt(same.var(ddof=1) / args.pairs + rand.var(ddof=1) / args.pairs)
     above = (same > np.median(rand)).mean()
@@ -102,8 +132,10 @@ def main(argv=None) -> None:
         return x.std(ddof=1) / np.sqrt(len(x))
 
     lines = [
-        "CLIP embedding check: same-collection vs random cosine similarity",
-        f"embeddings: {args.embeddings.name} {E.shape}; skipped {int((~valid).sum())} NaN rows",
+        "Embedding check: same-collection vs random cosine similarity",
+        f"embeddings: {args.embeddings.name} {E.shape}"
+        f"{' (rows scaled to unit length)' if args.normalize else ''}; "
+        f"skipped {int((~valid).sum())} NaN rows",
         f"pairs of each kind: {args.pairs:,}; seed {args.seed}; "
         f"collections with >= 2 embedded photos: {n_colls:,}",
         "",
@@ -115,6 +147,18 @@ def main(argv=None) -> None:
         "PASS: same-collection photos are more similar" if diff > 0 and z > 3
         else "FAIL: same-collection photos are not clearly more similar",
     ]
+    if F is not None:
+        from scipy.stats import pearsonr, spearmanr
+
+        Fv = F[valid]
+        other = np.einsum("ij,ij->i", Fv[ri], Fv[rj])
+        lines += [
+            "",
+            f"compared with {args.compare.name} over the same {args.pairs:,} random pairs:",
+            f"  its random-pair mean cosine: {other.mean():.4f}",
+            f"  Pearson r = {pearsonr(rand, other)[0]:.3f}, "
+            f"Spearman rho = {spearmanr(rand, other)[0]:.3f}",
+        ]
     text = "\n".join(lines) + "\n"
     print(text, end="")
     args.out.parent.mkdir(parents=True, exist_ok=True)
