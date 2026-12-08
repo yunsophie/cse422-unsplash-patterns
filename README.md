@@ -2,7 +2,16 @@
 
 We apply SVD and spectral clustering to the Unsplash Lite dataset to find patterns in which photos people save to the same collections (a public stand-in for Pinterest boards), and then test which of those patterns can be seen in the images themselves.
 
-The project was inspired by PinCLIP (Beal et al., 2026), which trains Pinterest's image embedding with two objectives: an image should match its own text, and pins saved to the same boards should have similar embeddings. We study that board signal on its own and measure what it captures that the image does not.
+## Inspiration
+
+Sites like Pinterest and Unsplash let people save images into collections they name themselves: "Ocean", "Kitchen ideas", "Phone wallpapers". Each collection is a small decision by a person about which images belong together. Across millions of users, these decisions carry a lot of information about how people think about images.
+
+The project was inspired by a recent Pinterest paper, PinCLIP: Large-scale Foundational Multimodal Representation at Pinterest (Beal et al., 2026). PinCLIP trains Pinterest's image and text embedding with two objectives:
+
+* Image-text alignment: a pin's image should match its own text. 
+* Neighbor alignment: pins that are saved to the same boards should have similar embeddings.
+
+While Pinterest shows that adding neighbor alignment improves the model's recommendation accuracy, we want to investigate the isolated impact of this objective. To do this, we study the board signal it learns from on its own and measure what that signal captures that the image does not.
 
 **Map of the project:** [docs/project_map.md](docs/project_map.md) lists every stage: the question it answers, its script, inputs and outputs, and which part of the report it supports.
 
@@ -71,6 +80,35 @@ conda run -n cse422 pytest
 ```
 
 `tests/test_reference.py` checks that the key results (singular values, stability, clusters, visual test, era R²) match `tests/reference_results.json` to within 1e-9. It reads the current files in `results/`, so rerun the pipeline and the exploratory scripts first; it is skipped when `results/` is absent.
+
+## Methods
+
+- **Decompose** computes k = 30 components with each of four methods:
+
+  | Method | Matrix | Trivial first component |
+  |---|---|---|
+  | `svd` | normalized: D_p^-1/2 A D_c^-1/2 | yes (popularity) |
+  | `svd-reg` | regularized (Qin and Rohe, 2013): (D_p + tau_p I)^-1/2 A (D_c + tau_c I)^-1/2, with tau = mean degree | yes |
+  | `pca` | A with its columns centered | yes (popularity: corr 0.94 with photo count) |
+  | `pca-normalized` | the normalized matrix with its columns centered | no |
+
+  `pca` vs. `pca-normalized` shows the effect of normalizing, and `svd` vs. `pca-normalized` the effect of centering. `svd-reg` keeps tiny, nearly disconnected groups from taking over top components.
+- **Features** tests which kind of information explains each component. For the first 15 non-trivial components of every method, ridge regression predicts each photo's degree-adjusted score from one feature set at a time, and reports R² on held-out photos (5-fold cross-validation; the ridge penalty is chosen inside the training folds):
+
+  | Feature set | Kind | What it is |
+  |---|---|---|
+  | `popularity` | control | log number of collections, views, downloads |
+  | `ai_text` | visual | AI-written description + AI-tagged keywords (made from the pixels) |
+  | `colors` | visual | dominant colors (mean RGB, coverage of each named color) |
+  | `clip` | visual | CLIP image embeddings, used if `scripts/05_embed_clip.py` has been run |
+  | `user_text` | human text | photographer's description + keywords people suggested |
+  | `photographer` | other | who took the photo (one-hot) |
+  | `location` | other | country and city (one-hot) |
+  | `all` | combined | every set above together |
+
+  Wide sparse sets (words, photographers, places) are shrunk to 300 directions with truncated SVD fitted on the training folds only.
+
+See [docs/project_map.md](docs/project_map.md) for the other stages (clean, analyze, cluster, visual test) and the exploratory analyses.
 
 ## Code layout
 
