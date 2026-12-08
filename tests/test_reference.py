@@ -2,7 +2,7 @@
 
 Reads the outputs under data/processed/ and results/ (it does not recompute
 them) and compares them with tests/reference_results.json, which was saved
-before the repository was reorganized. Rerun the pipeline and the exploratory
+before the repository was reorganized. Rerun the pipeline and the report
 scripts (see docs/project_map.md), then run this test.
 
 Numbers must match to within TOL (1e-9); counts, labels and the fingerprint
@@ -36,7 +36,7 @@ PROCESSED = ROOT / "data" / "processed"
 REFERENCE = Path(__file__).with_name("reference_results.json")
 TOL = 1e-9
 
-METHODS = ["svd", "svd-reg", "pca", "pca-normalized"]
+METHODS = ["svd", "svd-reg", "pca"]
 CLUSTER_METHODS = ["svd-reg", "svd", "pca"]
 
 
@@ -127,14 +127,27 @@ def collect() -> dict:
     rob = pd.read_csv(RESULTS / "visual" / "robustness.csv")
     ref["visual_robustness"] = rob.astype(str).to_dict(orient="list")
 
-    fr = pd.read_csv(RESULTS / "era" / "features_r2.csv")
-    ref["era_r2"] = _table(fr, ["set", "model", "target"],
-                           ["r2", "r2_shuffled", "median_abs_error"])
-    labels = pd.read_csv(RESULTS / "era" / "features_labels.csv")
-    ref["era_labels"] = dict(zip(labels["target"], labels["label"]))
-    ta = pd.read_csv(RESULTS / "era" / "followup_time_added.csv")
-    ref["era_time_adds_beyond_images"] = _table(
-        ta, ["target"], ["r2_img", "r2_img_lin", "r2_img_nl", "adds_linear", "adds_nonlinear"])
+    era = RESULTS / "era"
+    corr = pd.read_csv(era / "correlations.csv")
+    r2 = pd.read_csv(era / "r2.csv")
+    one = pd.read_csv(era / "one_collection.csv", dtype={"collection_id": str})
+    coll = pd.read_csv(era / "collections.csv", dtype={"collection_id": str})
+    ref["era"] = {
+        "spearman": _table(corr, ["method", "component"], ["spearman"]),
+        "flagged": {m: [int(c) for c in g.loc[g["flagged"], "component"]]
+                    for m, g in corr.groupby("method")},
+        "r2": _table(r2, ["method", "component"],
+                     ["clip", "clip_photographer", "clip_photographer_year", "gain_year"]),
+        "one_collection": _table(one, ["method", "component"],
+                                 ["photos_dropped", "spearman", "clip", "clip_photographer",
+                                  "clip_photographer_year", "gain_year"]),
+        "one_collection_dropped": dict(zip(one["method"] + "|" + one["component"].astype(str),
+                                           one["collection_id"])),
+        "top_collections": {f"{m}|{c}|{s}": list(g["collection_id"]) for (m, c, s), g in
+                            coll.groupby(["method", "component", "side"])},
+        "median_save_lag_days": _table(coll, ["method", "component", "side", "rank"],
+                                       ["size", "median_save_lag_days"]),
+    }
 
     ref["features_r2"] = {}
     for m in METHODS:
@@ -173,7 +186,7 @@ def compare(expected, actual, path="") -> list[str]:
 
 
 def _outputs_present() -> bool:
-    return (PROCESSED / "A.npz").exists() and (RESULTS / "era" / "features_r2.csv").exists()
+    return (PROCESSED / "A.npz").exists() and (RESULTS / "era" / "r2.csv").exists()
 
 
 @pytest.mark.skipif(not _outputs_present(), reason="results/ or data/processed/ not present")

@@ -1,6 +1,5 @@
 """Tests for the analysis checks: noise comparison, subspace stability,
-degree-adjusted scores and effective sizes, and the methods svd-reg and
-pca-normalized.
+degree-adjusted scores and effective sizes, and the method svd-reg.
 """
 
 import numpy as np
@@ -119,9 +118,8 @@ def test_effective_size():
 def test_degree_adjusted_by_method(random_01):
     A = random_01
     dp = np.asarray(A.sum(axis=1)).ravel()
-    for method in ("svd", "pca-normalized"):
-        d = get_fit(method)(A, 5, 0)
-        np.testing.assert_allclose(degree_adjusted(d, A), d.U / np.sqrt(dp)[:, None])
+    d = get_fit("svd")(A, 5, 0)
+    np.testing.assert_allclose(degree_adjusted(d, A), d.U / np.sqrt(dp)[:, None])
     d = get_fit("svd-reg", 1.0)(A, 5, 0)
     np.testing.assert_allclose(degree_adjusted(d, A),
                                d.U / np.sqrt(dp + d.extra["tau_p"])[:, None])
@@ -191,20 +189,6 @@ def test_svd_reg_matches_dense(random_01):
     assert d.extra["tau_p"] == pytest.approx(dp.mean())
     assert d.extra["tau_c"] == pytest.approx(dc.mean())
     assert d.n_trivial == 1 and d.s[0] < 1
-
-
-# --- pca-normalized ---------------------------------------------------------------
-
-
-def test_pca_normalized_matches_dense(random_01):
-    D = random_01.toarray()
-    N = D / np.sqrt(np.outer(D.sum(1), D.sum(0)))
-    centered = N - N.mean(axis=0, keepdims=True)
-    k = 10
-    d = get_fit("pca-normalized")(random_01, k, 0)
-    np.testing.assert_allclose(d.s, np.linalg.svd(centered, compute_uv=False)[:k], atol=1e-8)
-    assert d.extra["total_variance"] == pytest.approx((centered ** 2).sum(), abs=1e-8)
-    assert d.n_trivial == 0
 
 
 def test_registry_matches_config():

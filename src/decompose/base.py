@@ -1,8 +1,7 @@
 """Stage 2 pieces every method shares: the result type, truncated SVD, save/load.
 
-Pipeline role: imported by every method module (svd, svd_reg, pca,
-pca_normalized), and by every module in
-src/analysis/ (for the Decomposition type). Imports nothing from the project.
+Pipeline role: imported by every method module (svd, svd_reg, pca), and by
+every module in src/analysis/ (for the Decomposition type). Imports nothing from the project.
 
   Decomposition  dataclass holding one method's result: method name,
                  U (photos x k), s (k), Vt (k x collections), n_trivial (how

@@ -1,4 +1,4 @@
-"""Run the core pipeline: clean -> decompose -> analyze -> features -> cluster -> visual test.
+"""Run the core pipeline: clean -> decompose -> analyze -> features -> cluster -> visual test -> era.
 
 Run from the project root:
 
@@ -6,8 +6,8 @@ Run from the project root:
     conda run -n cse422 python scripts/run_pipeline.py --force    # rerun everything
 
 Calls the run(cfg) function of scripts/01_clean.py, 02_decompose.py,
-03_analyze.py, 04_features.py, 06_cluster.py and 07_visual_test.py in that
-order, with one Config built from src/config.py. Accepts the same flags
+03_analyze.py, 04_features.py, 06_cluster.py, 07_visual_test.py and 08_era.py
+in that order, with one Config built from src/config.py. Accepts the same flags
 (e.g. --min-photo, --k, --method), plus --force.
 
 The CLIP embeddings (scripts/05_embed_clip.py) run in a separate conda
@@ -19,7 +19,7 @@ A stage is skipped if all of its output files exist and were made with the
 current settings (recorded in data/processed/clean_config.json,
 results/decomposition/<method>.json, results/<method>/analysis_config.json,
 results/features/features_config.json, and the pipeline_settings.json files
-this script writes in results/clusters/ and results/visual/). If a stage
+this script writes in results/clusters/, results/visual/ and results/era/). If a stage
 reruns, every later stage reruns too, since its input changed.
 """
 
@@ -51,7 +51,7 @@ ANALYSIS_FILES = ["scree.png", "patterns.html", "stability.txt", "summary.txt",
 #: Stage name -> script file in scripts/.
 STAGE_SCRIPTS = {"clean": "01_clean.py", "decompose": "02_decompose.py", "analyze": "03_analyze.py",
                  "features": "04_features.py", "cluster": "06_cluster.py",
-                 "visual_test": "07_visual_test.py"}
+                 "visual_test": "07_visual_test.py", "era": "08_era.py"}
 CLIP_FILES = ["clip_vitb32.npy", "clip_vitb32_ids.txt"]
 EMBED_COMMAND = """\
   conda env create -f environment-embed.yml                   # once
@@ -140,6 +140,14 @@ def visual_settings(cfg: Config) -> dict:
     return {**s, "cluster_settings": cluster_settings(cfg)}
 
 
+def era_settings(cfg: Config) -> dict:
+    """Settings that determine results/era/ (with the stages before it)."""
+    return {"seed": cfg.seed, "feature_folds": cfg.feature_folds, "methods": list(cfg.methods),
+            "raw_dir": str(cfg.raw_dir), "keep_topics": cfg.keep_topics,
+            "embeddings_dir": str(Path(cfg.embeddings_dir).resolve()),
+            "decompose_settings": cfg.decompose_settings(), "clean_settings": cfg.clean_settings()}
+
+
 def _stamped_status(files: list[Path], stamp: Path, settings: dict) -> str | None:
     gone = missing(files + [stamp])
     if gone:
@@ -167,12 +175,22 @@ def visual_status(cfg: Config) -> str | None:
     return _stamped_status(files, d / SETTINGS_STAMP, visual_settings(cfg))
 
 
+ERA_FILES = ["correlations.csv", "collections.csv", "r2.csv", "one_collection.csv", "summary.txt"]
+
+
+def era_status(cfg: Config) -> str | None:
+    """Return why the upload-time stage must run, or None if it is up to date."""
+    d = cfg.results_dir / "era"
+    return _stamped_status([d / f for f in ERA_FILES], d / SETTINGS_STAMP, era_settings(cfg))
+
+
 STAGES = [("clean", clean_status), ("decompose", decompose_status), ("analyze", analyze_status),
           ("features", features_status), ("cluster", cluster_status),
-          ("visual_test", visual_status)]
+          ("visual_test", visual_status), ("era", era_status)]
 #: Stages that write their settings stamp through run_pipeline.
 STAMPS = {"cluster": (lambda c: c.clusters_dir, cluster_settings),
-          "visual_test": (lambda c: c.visual_dir, visual_settings)}
+          "visual_test": (lambda c: c.visual_dir, visual_settings),
+          "era": (lambda c: c.results_dir / "era", era_settings)}
 
 
 def check_embeddings(cfg: Config) -> None:

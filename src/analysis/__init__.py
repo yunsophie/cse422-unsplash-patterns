@@ -3,8 +3,7 @@
 Pipeline role: scripts/03_analyze.py calls the stage-3 modules for each method
 and writes results/<method>/ and results/comparison.txt; scripts/04_features.py,
 06_cluster.py and 07_visual_test.py use the others. Every function takes a
-Decomposition or plain arrays, so it works for any method. The exploratory
-upload-era modules are in src/exploratory/.
+Decomposition or plain arrays, so it works for any method.
 
 Stage 3 (scripts/03_analyze.py):
   scores.py       degree-adjusted and row-normalized scores, effective sizes
