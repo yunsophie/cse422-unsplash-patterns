@@ -1,4 +1,4 @@
-"""Run the whole pipeline: clean -> decompose -> analyze.
+"""Run the whole pipeline: clean -> decompose -> analyze -> features.
 
 Run from the project root:
 
@@ -9,8 +9,8 @@ Accepts the same flags as src/config.py (e.g. --min-photo, --k, --method).
 
 A stage is skipped if all of its output files exist and were made with the
 current settings (recorded in clean_config.json, decomposition/<method>.json,
-and <method>/analysis_config.json). If a stage reruns, every later stage
-reruns too, since its input changed.
+<method>/analysis_config.json and features/features_config.json). If a stage
+reruns, every later stage reruns too, since its input changed.
 """
 
 from __future__ import annotations
@@ -94,7 +94,13 @@ def analyze_status(cfg: Config) -> str | None:
     return None
 
 
-STAGES = [("clean", clean_status), ("decompose", decompose_status), ("analyze", analyze_status)]
+def features_status(cfg: Config) -> str | None:
+    """Return why stage 4 (feature tests) must run, or None if it is up to date."""
+    return load_stage("features").status(cfg)
+
+
+STAGES = [("clean", clean_status), ("decompose", decompose_status), ("analyze", analyze_status),
+          ("features", features_status)]
 
 
 def run(cfg: Config, force: bool = False) -> list[str]:

@@ -39,6 +39,7 @@ The data is cleaned once, and the same saved matrix feeds every decomposition me
 | 1. Clean | `scripts/clean.py` | `data/unsplash-lite/` (`collections.tsv*`, `photos.tsv*`) | `data/processed/`: `A.npz`, `photo_ids.txt`, `collections.csv`, `photos.csv`, `clean_config.json` |
 | 2. Decompose | `scripts/decompose.py` | `data/processed/` | `results/decomposition/<method>.npz` and `<method>.json` |
 | 3. Analyze | `scripts/analyze.py` | `data/processed/`, `results/decomposition/` | `results/<method>/`: `scree.png`, `patterns.html`, `stability.txt`, `summary.txt`; and `results/comparison.txt`, `results/null_comparison.png` |
+| 4. Features | `scripts/features.py` | `data/processed/`, `results/decomposition/`, `data/unsplash-lite/` (`photos`, `keywords`, `colors`), `data/embeddings/` (optional) | `results/features/`: `r2_<method>.csv`, `r2_heatmap.png`, `summary.txt`, `features_config.json` |
 
 - **Clean** drops missing IDs, duplicate pairs and Unsplash's editorial topic rows. It keeps photos in at least 5 collections and collections with at least 5 photos, then keeps the largest connected component.
 - **Decompose** computes k = 30 components with each of four methods:
@@ -57,6 +58,21 @@ The data is cleaned once, and the same saved matrix feeds every decomposition me
   - **Scores:** effective numbers of photos and collections, and popularity correlations on raw and degree-adjusted scores.
   - **Reading the components:** top collection titles and a photo gallery for each component.
 
+- **Features** tests which kind of information explains each component. For the first 15 non-trivial components of every method, ridge regression predicts each photo's degree-adjusted score from one feature set at a time, and reports R² on held-out photos (5-fold cross-validation; the ridge penalty is chosen inside the training folds):
+
+  | Feature set | Kind | What it is |
+  |---|---|---|
+  | `popularity` | control | log number of collections, views, downloads |
+  | `ai_text` | visual | AI-written description + AI-tagged keywords (made from the pixels) |
+  | `colors` | visual | dominant colors (mean RGB, coverage of each named color) |
+  | `clip` | visual | CLIP image embeddings, used if `scripts/embed.py` has been run |
+  | `user_text` | human text | photographer's description + keywords people suggested |
+  | `photographer` | other | who took the photo (one-hot) |
+  | `location` | other | country and city (one-hot) |
+  | `all` | combined | every set above together |
+
+  Wide sparse sets (words, photographers, places) are shrunk to 300 directions with truncated SVD fitted on the training folds only.
+
 Run everything (stages whose outputs are already up to date are skipped):
 
 ```bash
@@ -65,7 +81,7 @@ conda run -n cse422 python scripts/run_pipeline.py          # add --force to rer
 
 All settings live in `src/config.py`, and every script accepts flags to override them, for example `--min-photo 10 --min-coll 10`, `--k 50`, `--method svd` or `--keep-topics`. Run the tests with `conda run -n cse422 pytest`.
 
-Code layout: `src/data.py` and `src/matrix.py` (cleaning and the matrix), `src/decompose/` (one file per method, all returning a `Decomposition`), `src/analysis/` (works for any method).
+Code layout: `src/data.py` and `src/matrix.py` (cleaning and the matrix), `src/decompose/` (one file per method, all returning a `Decomposition`), `src/analysis/` (works for any method; `features.py` holds the feature tests).
 
 ## Clusters and the visual test
 

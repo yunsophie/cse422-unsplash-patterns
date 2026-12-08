@@ -31,6 +31,7 @@ class Config:
     raw_dir: Path = ROOT / "data" / "unsplash-lite"
     processed_dir: Path = ROOT / "data" / "processed"
     results_dir: Path = ROOT / "results"
+    embeddings_dir: Path = ROOT / "data" / "embeddings"  # CLIP output of scripts/embed.py
 
     # Stage 1: cleaning
     min_photo: int = 5  # keep photos in at least this many collections
@@ -56,6 +57,10 @@ class Config:
     gallery_components: int = 20  # non-trivial components shown in patterns.html
     gallery_photos: int = 12  # photos shown per side (high / low) of a component
     gallery_collections: int = 10  # collection titles shown per side
+
+    # Stage 4: feature tests
+    feature_components: int = 15  # non-trivial components predicted from features
+    feature_folds: int = 5  # cross-validation folds (held-out R^2)
 
     # Clustering (scripts/cluster.py)
     cluster_methods: tuple[str, ...] = ("svd-reg", "svd", "pca")
@@ -109,6 +114,12 @@ class Config:
         settings["subspace_m"] = list(self.subspace_m)  # a list, as in the JSON stamp
         return settings
 
+    def features_settings(self) -> dict:
+        """Settings that determine the feature-test output."""
+        return {"feature_components": self.feature_components,
+                "feature_folds": self.feature_folds, "seed": self.seed,
+                "embeddings_dir": str(Path(self.embeddings_dir).resolve())}
+
     @property
     def clusters_dir(self) -> Path:
         return self.results_dir / "clusters"
@@ -130,6 +141,8 @@ def add_config_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     g.add_argument("--raw-dir", type=Path, help=f"raw Unsplash files (default {d.raw_dir})")
     g.add_argument("--processed-dir", type=Path, help=f"cleaned matrix (default {d.processed_dir})")
     g.add_argument("--results-dir", type=Path, help=f"results (default {d.results_dir})")
+    g.add_argument("--embeddings-dir", type=Path,
+                   help=f"CLIP embeddings from scripts/embed.py (default {d.embeddings_dir})")
     g.add_argument("--min-photo", type=int, help=f"min collections per photo (default {d.min_photo})")
     g.add_argument("--min-coll", type=int, help=f"min photos per collection (default {d.min_coll})")
     g.add_argument("--keep-topics", action="store_true", default=None,
@@ -154,7 +167,7 @@ def add_config_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     for name in ["effective_components", "title_components", "title_count",
                  "popularity_components", "stability_splits", "stability_components",
                  "subspace_splits", "gallery_components", "gallery_photos",
-                 "gallery_collections"]:
+                 "gallery_collections", "feature_components", "feature_folds"]:
         g.add_argument("--" + name.replace("_", "-"), type=int,
                        help=f"default {getattr(d, name)}")
     return parser

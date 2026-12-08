@@ -78,6 +78,9 @@ def test_run_pipeline_end_to_end(tmp_path):
                  ("scree.png", "patterns.html", "stability.txt", "summary.txt",
                   "analysis_config.json")]
     expected += [results / "comparison.txt", results / "null_comparison.png"]
+    expected += [results / "features" / f for f in
+                 ("summary.txt", "r2_heatmap.png", "features_config.json",
+                  *(f"r2_{m}.csv" for m in methods))]
     for path in expected:
         assert path.exists(), f"missing {path}"
         assert path.stat().st_size > 0, f"empty {path}"
@@ -102,7 +105,7 @@ def test_run_pipeline_end_to_end(tmp_path):
     # Second run: everything is up to date and skipped.
     again = run_pipeline(tmp_path)
     assert again.returncode == 0, again.stderr
-    assert again.stdout.count("up to date, skipping") == 3
+    assert again.stdout.count("up to date, skipping") == 4
 
     # Changing a decomposition setting reruns decompose and analyze, not clean.
     changed = run_pipeline(tmp_path, "--k", "4")
