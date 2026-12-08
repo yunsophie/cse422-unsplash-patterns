@@ -1,13 +1,7 @@
 """Small helpers shared by several scripts and modules.
 
-Only exact duplicates were moved here during the reorganization; similar but
-different helpers (the md_table variants, decimal_year, the two ridge_model
-versions) stay where they are.
-
   load_embeddings  embeddings aligned to photo_ids.txt, with a mask of the
-                   rows that have one (used by scripts/07_visual_test.py and
-                   scripts/exploratory/era_analysis.py)
-  f3               a number with 3 decimals, "" for NaN (used by the era scripts)
+                   rows that have one (used by scripts/07_visual_test.py)
 """
 
 from __future__ import annotations
@@ -15,7 +9,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 
 def load_embeddings(emb_path: Path, photo_ids) -> tuple[np.ndarray, np.ndarray]:
@@ -30,6 +23,3 @@ def load_embeddings(emb_path: Path, photo_ids) -> tuple[np.ndarray, np.ndarray]:
         raise ValueError(f"{emb_path} rows do not match photo_ids.txt")
     return E, ~np.isnan(E).any(axis=1)
 
-
-def f3(x) -> str:
-    return "" if pd.isna(x) else f"{x:.3f}"

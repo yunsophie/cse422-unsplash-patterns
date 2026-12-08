@@ -1,5 +1,5 @@
-"""Tests for stage 2: src/decompose/ (svd.py, pca.py, base.py; svd-reg and
-pca-normalized are covered in test_checks.py).
+"""Tests for stage 2: src/decompose/ (svd.py, pca.py, base.py; svd-reg is
+covered in test_checks.py).
 
 Covers PCA against numpy's SVD of the dense centered matrix, the PCA
 LinearOperator, normalized SVD against dense numpy, the top singular value

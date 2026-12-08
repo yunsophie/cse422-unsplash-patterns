@@ -111,7 +111,7 @@ def test_run_pipeline_end_to_end(tmp_path):
     results = tmp_path / "results"
     expected = [processed / f for f in
                 ("A.npz", "photo_ids.txt", "collections.csv", "photos.csv", "clean_config.json")]
-    methods = ("svd", "svd-reg", "pca", "pca-normalized")
+    methods = ("svd", "svd-reg", "pca")
     expected += [results / "decomposition" / f"{m}.{ext}" for m in methods
                  for ext in ("npz", "json")]
     expected += [results / m / f for m in methods for f in

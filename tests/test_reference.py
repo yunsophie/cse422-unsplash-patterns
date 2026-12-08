@@ -2,7 +2,7 @@
 
 Reads the outputs under data/processed/ and results/ (it does not recompute
 them) and compares them with tests/reference_results.json, which was saved
-before the repository was reorganized. Rerun the pipeline and the exploratory
+before the repository was reorganized. Rerun the pipeline and the report
 scripts (see docs/project_map.md), then run this test.
 
 Numbers must match to within TOL (1e-9); counts, labels and the fingerprint
@@ -36,7 +36,7 @@ PROCESSED = ROOT / "data" / "processed"
 REFERENCE = Path(__file__).with_name("reference_results.json")
 TOL = 1e-9
 
-METHODS = ["svd", "svd-reg", "pca", "pca-normalized"]
+METHODS = ["svd", "svd-reg", "pca"]
 CLUSTER_METHODS = ["svd-reg", "svd", "pca"]
 
 
@@ -127,15 +127,6 @@ def collect() -> dict:
     rob = pd.read_csv(RESULTS / "visual" / "robustness.csv")
     ref["visual_robustness"] = rob.astype(str).to_dict(orient="list")
 
-    fr = pd.read_csv(RESULTS / "era" / "features_r2.csv")
-    ref["era_r2"] = _table(fr, ["set", "model", "target"],
-                           ["r2", "r2_shuffled", "median_abs_error"])
-    labels = pd.read_csv(RESULTS / "era" / "features_labels.csv")
-    ref["era_labels"] = dict(zip(labels["target"], labels["label"]))
-    ta = pd.read_csv(RESULTS / "era" / "followup_time_added.csv")
-    ref["era_time_adds_beyond_images"] = _table(
-        ta, ["target"], ["r2_img", "r2_img_lin", "r2_img_nl", "adds_linear", "adds_nonlinear"])
-
     ref["features_r2"] = {}
     for m in METHODS:
         df = pd.read_csv(RESULTS / "features" / f"r2_{m}.csv")
@@ -173,7 +164,7 @@ def compare(expected, actual, path="") -> list[str]:
 
 
 def _outputs_present() -> bool:
-    return (PROCESSED / "A.npz").exists() and (RESULTS / "era" / "features_r2.csv").exists()
+    return (PROCESSED / "A.npz").exists() and (RESULTS / "visual" / "summary.json").exists()
 
 
 @pytest.mark.skipif(not _outputs_present(), reason="results/ or data/processed/ not present")

@@ -28,8 +28,7 @@ docs/project_map.md for every stage, its inputs and outputs.
 
 scripts/run_pipeline.py runs these six stages in order and skips stages whose
 output is up to date; the CLIP embeddings run separately in the cse422-embed
-environment. The exploratory upload-era analyses (src/exploratory/,
-scripts/exploratory/) read these outputs and run separately.
+environment.
 
 Modules (-> means "imports from"):
 
@@ -38,13 +37,11 @@ Modules (-> means "imports from"):
     matrix.py     stage 1: sparse matrix, connected components,
                   save/load of data/processed/               -> data
     decompose/    stage 2: base.py (Decomposition, top_svd, save/load),
-                  svd, svd_reg, pca, pca_normalized           -> decompose.base
+                  svd, svd_reg, pca                           -> decompose.base
     analysis/     stage 3: scores, null, spectrum, popularity,
                   stability, gallery; stage 4: features; then
                   cluster, visual                             -> decompose
-    exploratory/  upload era: era, era_predict, era_posthoc,
-                  image_stats, file_features    -> analysis, decompose
-    utils.py      small helpers shared by several modules (load_embeddings, f3)
+    utils.py      load_embeddings (CLIP embeddings aligned to photo_ids.txt)
 
 Rules that keep the stages independent:
   - Only data.py reads the raw files. matrix.py defines the formats of the

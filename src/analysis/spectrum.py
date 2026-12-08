@@ -5,7 +5,7 @@ summary.txt, comparison.txt); gallery.py uses share_of_total. Imports
 Decomposition from src/decompose/base.py.
 
   share_of_total       each component's share of the total: variance explained
-                       (pca, pca-normalized) or share of ||M||_F^2 (svd, svd-reg)
+                       (pca) or share of ||M||_F^2 (svd, svd-reg)
   spectrum_table       one row per component: singular value, gap to the next
                        one, whether it is trivial, and share of total
   scree_plot           saves scree.png (moved from the old scripts)

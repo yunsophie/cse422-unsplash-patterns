@@ -16,18 +16,6 @@ Reads the processed folder (data/processed/) and results/decomposition/
                                 first 10 non-trivial ones, colored by subject,
                                 with the 10 most extreme photos overall drawn
                                 on top and labeled by their top collection title
-    projections_era.png         svd-reg: the pair that includes the component
-                                most correlated with upload date (|Spearman|,
-                                first 10 non-trivial), colored by upload year
-    flowers_saved_vs_downloaded.png
-                                downloads vs. collection count for photos in the
-                                collection-count range of the 500 most
-                                flower-like svd-reg photos (highest scores on
-                                non-trivial component 2), which are highlighted;
-                                lines are per-bin medians
-
-The last two also read the raw photos file (upload dates, sizes, downloads)
-and come from the exploratory upload-era follow-up (scripts/exploratory/era_analysis.py).
 
 Scores and axis numbering:
     pca      U * s, original numbering, popularity component included
@@ -78,14 +66,12 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.exploratory.era import photo_metadata  # noqa: E402
 from src.analysis.scores import (  # noqa: E402
     degree_adjusted,
     degree_adjusted_collections,
     effective_sizes,
 )
 from src.config import add_config_args, config_from_args  # noqa: E402
-from src.data import find_photo_files, read_photos  # noqa: E402
 from src.decompose import load  # noqa: E402
 from src.decompose.base import Decomposition  # noqa: E402
 from src.matrix import load_processed  # noqa: E402
@@ -103,15 +89,6 @@ PERCENTILES = (1, 99)
 MARGIN = 0.05  # fraction of the percentile range added on each side
 ERA_METHOD = "svd-reg"
 ERA_SEARCH = 10  # look for the most upload-date-correlated among these
-FLOWER_METHOD = "svd-reg"
-FLOWER_COMPONENT = 2  # non-trivial; its positive end is flowers (see results/svd-reg/summary.txt)
-FLOWER_N = 500
-FLOWER_BINS = 10  # log-spaced collection-count bins for the median lines
-MIN_PER_BIN = 10  # a bin's median is drawn only with at least this many photos
-FLOWER_COLOR = "#009E73"  # same as "flowers and plants" in the subject plots
-FLOWER_LINE = "#00664f"
-OTHER_COLOR = "#bdbdbd"
-OTHER_LINE = "#444444"
 
 #: Subject categories and the title words that match them.
 CATEGORIES = {
@@ -333,59 +310,6 @@ def era_figure(x, y, year, a: int, b: int, rho: float, path: Path) -> int:
     return n_out
 
 
-def flowers_figure(count: np.ndarray, downloads: np.ndarray, flower: np.ndarray,
-                   path: Path) -> dict:
-    """Downloads vs. collection count in the flower photos' count range, with per-bin medians.
-
-    ``flower`` holds the indices of the highlighted photos. Returns the count
-    range, group sizes, and the flower / other ratio of median downloads per
-    bin and overall (geometric mean over bins, weighted by flower photos).
-    """
-    is_flower = np.zeros(len(count), bool)
-    is_flower[flower] = True
-    lo, hi = count[flower].min(), count[flower].max()
-    in_range = (count >= lo) & (count <= hi)
-    others = in_range & ~is_flower
-    y = downloads + 1
-
-    edges = np.geomspace(lo, hi + 1e-9, FLOWER_BINS + 1)
-    bin_of = np.clip(np.digitize(count, edges) - 1, 0, FLOWER_BINS - 1)
-    centers, med_f, med_o, ratios, weights = [], [], [], [], []
-    for k in range(FLOWER_BINS):
-        f = is_flower & (bin_of == k)
-        o = others & (bin_of == k)
-        if f.sum() >= MIN_PER_BIN and o.sum() >= MIN_PER_BIN:
-            centers.append(np.sqrt(edges[k] * edges[k + 1]))
-            med_f.append(np.median(y[f]))
-            med_o.append(np.median(y[o]))
-            ratios.append(med_f[-1] / med_o[-1])
-            weights.append(f.sum())
-    overall = float(np.exp(np.average(np.log(ratios), weights=weights))) if ratios else np.nan
-
-    fig, ax = plt.subplots(figsize=(13, 9.5), constrained_layout=True)
-    ax.scatter(count[others], y[others], s=POINT_SIZE, alpha=ALPHA, color=OTHER_COLOR,
-               linewidths=0, rasterized=True, label=f"other photos ({others.sum():,})")
-    ax.scatter(count[flower], y[flower], s=12, alpha=0.6, color=FLOWER_COLOR, linewidths=0,
-               rasterized=True, label=f"{FLOWER_N} most flower-like photos")
-    ax.plot(centers, med_o, color=OTHER_LINE, linewidth=2.5, marker="o", markersize=8,
-            label="median, other photos")
-    ax.plot(centers, med_f, color=FLOWER_LINE, linewidth=2.5, marker="o", markersize=8,
-            label="median, flower-like photos")
-    ax.set_xscale("log")
-    ax.set_yscale("log")
-    ax.set_xlabel("collections the photo is in")
-    ax.set_ylabel("downloads (+1)")
-    ax.set_title(f"{FLOWER_METHOD} component {FLOWER_COMPONENT} (flowers): downloads at equal "
-                 f"collection count ({lo:.0f}-{hi:.0f} collections)\n"
-                 f"Flower-like photos get {overall:.2f}x the median downloads of other photos "
-                 "(per-bin ratio, averaged; exploratory)")
-    ax.legend(loc="upper left", frameon=False, markerscale=1.5)
-    fig.savefig(path, dpi=DPI)
-    plt.close(fig)
-    return {"range": (lo, hi), "n_flower": int(len(flower)), "n_other": int(others.sum()),
-            "bin_ratios": ratios, "overall_ratio": overall}
-
-
 def short(text: str, width: int = 32) -> str:
     text = " ".join(text.split())
     return textwrap.shorten(text, width=width, placeholder="…") or text[:width]
@@ -488,27 +412,6 @@ def main() -> None:
     fig.savefig(path3, dpi=DPI)
     plt.close(fig)
 
-    # Figures 4-5 (exploratory upload-era follow-up): need the raw photo metadata.
-    meta = photo_metadata(read_photos(find_photo_files(cfg.raw_dir)), data.matrix.photo_ids)
-    year = meta["upload_year"].to_numpy(float)
-    era_scores = nontrivial_scores(decomps[ERA_METHOD], A)[:, :ERA_SEARCH]
-    ok = ~np.isnan(year)
-    era_rhos = np.array([spearmanr(year[ok], era_scores[ok, c]).statistic
-                         for c in range(era_scores.shape[1])])
-    era_c = int(np.argmax(np.abs(era_rhos))) + 1
-    ea, eb = (1, era_c) if era_c != 1 else (1, 2)
-    path4 = out_dir / "projections_era.png"
-    era_out = era_figure(era_scores[sample, ea - 1], era_scores[sample, eb - 1], year[sample],
-                         ea, eb, era_rhos[era_c - 1], path4)
-
-    flower_scores = nontrivial_scores(decomps[FLOWER_METHOD], A)[:, FLOWER_COMPONENT - 1]
-    flower_idx = np.argsort(-flower_scores)[:FLOWER_N]
-    Vf = degree_adjusted_collections(decomps[FLOWER_METHOD], A)[
-        :, decomps[FLOWER_METHOD].nontrivial()[FLOWER_COMPONENT - 1]]
-    flower_titles = [str(titles[j]) for j in np.argsort(-Vf)[:5]]
-    path5 = out_dir / "flowers_saved_vs_downloaded.png"
-    fl = flowers_figure(counts.astype(float), meta["downloads"].to_numpy(float), flower_idx, path5)
-
     # Report
     rows = []
     for method, (X, names) in full_grid.items():
@@ -520,7 +423,7 @@ def main() -> None:
                 "spearman_all": spearmanr(popularity, X[:, k]).statistic,
             })
     all_counts, s_counts = Counter(subjects), Counter(subj_s)
-    print("Wrote:", path1, path2, path3, path4, path5, sep="\n  ")
+    print("Wrote:", path1, path2, path3, sep="\n  ")
     print(f"\nSample: {len(sample):,} of {n:,} photos (seed {cfg.seed})")
     print("\nSubject labels:")
     print(pd.DataFrame({"label": LEGEND_ORDER,
@@ -533,15 +436,6 @@ def main() -> None:
     print(f"Highlighted photos ({int(np.isin(extreme, sample).sum())} of {N_LABELED} also in the sample):")
     for i, lab in zip(extreme, labels):
         print(f"  {data.matrix.photo_ids[i]}  {on_tiny[i]:+.4f}  {subjects[i]:18s}  {lab}")
-    print(f"\n{ERA_METHOD} Spearman(upload year, component), first {ERA_SEARCH} non-trivial: "
-          + ", ".join(f"{c + 1}: {r:+.2f}" for c, r in enumerate(era_rhos)))
-    print(f"projections_era.png: components {ea} vs {eb}; {era_out:,} points outside range")
-    print(f"\n{FLOWER_METHOD} component {FLOWER_COMPONENT} top collection titles: "
-          + "; ".join(flower_titles))
-    print(f"flowers_saved_vs_downloaded.png: collection counts {fl['range'][0]:.0f}-"
-          f"{fl['range'][1]:.0f}; {fl['n_flower']} flower-like vs {fl['n_other']:,} other photos; "
-          f"per-bin median download ratios {[round(float(r), 2) for r in fl['bin_ratios']]}; "
-          f"overall {fl['overall_ratio']:.2f}")
 
 
 if __name__ == "__main__":

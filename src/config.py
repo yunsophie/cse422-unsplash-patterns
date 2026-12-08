@@ -44,7 +44,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-METHOD_CHOICES = ("svd", "svd-reg", "pca", "pca-normalized")
+METHOD_CHOICES = ("svd", "svd-reg", "pca")
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-"""Stage 2: decompose the cleaned matrix (svd, svd-reg, pca, pca-normalized).
+"""Stage 2: decompose the cleaned matrix (svd, svd-reg, pca).
 
 Run from the project root:
 

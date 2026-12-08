@@ -14,7 +14,6 @@ METHODS.
     svd             normalized SVD of D_p^-1/2 A D_c^-1/2              (n_trivial = 1)
     svd-reg         regularized: (D_p + tau_p)^-1/2 A (D_c + tau_c)^-1/2 (n_trivial = 1)
     pca             PCA of A (columns centered)                          (n_trivial = 1)
-    pca-normalized  PCA of D_p^-1/2 A D_c^-1/2 (columns centered)        (n_trivial = 0)
 
 Use get_fit(method, reg_scale) to get a fit function with the settings from
 config.py (only svd-reg has an extra setting)::
@@ -25,14 +24,13 @@ config.py (only svd-reg has an extra setting)::
 
 from functools import partial
 
-from src.decompose import pca, pca_normalized, svd, svd_reg
+from src.decompose import pca, svd, svd_reg
 from src.decompose.base import Decomposition, load, save, top_svd
 
 METHODS = {
     "svd": svd.fit,
     "svd-reg": svd_reg.fit,
     "pca": pca.fit,
-    "pca-normalized": pca_normalized.fit,
 }
 
 
