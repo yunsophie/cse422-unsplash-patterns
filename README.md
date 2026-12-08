@@ -81,7 +81,50 @@ conda run -n cse422 python scripts/run_pipeline.py          # add --force to rer
 
 All settings live in `src/config.py`, and every script accepts flags to override them, for example `--min-photo 10 --min-coll 10`, `--k 50`, `--method svd` or `--keep-topics`. Run the tests with `conda run -n cse422 pytest`.
 
-Code layout: `src/data.py` and `src/matrix.py` (cleaning and the matrix), `src/decompose/` (one file per method, all returning a `Decomposition`), `src/analysis/` (works for any method; `features.py` holds the feature tests).
+## Code layout
+
+```
+src/
+  config.py            all settings (one Config dataclass) and the command-line flags for them
+  data.py              stage 1: read the raw TSV files, drop missing IDs/duplicates/topics, filter_pairs
+  matrix.py            stage 1: build the sparse 0/1 matrix, keep the largest connected component,
+                       save and load everything in data/processed/
+  decompose/           stage 2: every method has fit(A, k, seed) -> Decomposition
+    base.py              Decomposition dataclass, shared truncated-SVD helper (top_svd), save/load
+    svd.py               "svd": normalized matrix D_p^-1/2 A D_c^-1/2
+    svd_reg.py           "svd-reg": regularized normalized matrix (Qin and Rohe, 2013)
+    pca.py               "pca": A with columns centered, via a LinearOperator (never dense)
+    pca_normalized.py    "pca-normalized": the normalized matrix with columns centered
+    __init__.py          METHODS and get_fit
+  analysis/            functions take a Decomposition or arrays and work for any method
+    scores.py            stage 3: degree-adjusted scores, effective sizes
+    null.py              stage 3: comparison against shuffled matrices
+    spectrum.py          stage 3: singular values, gaps, plots, sanity checks, top titles
+    popularity.py        stage 3: how much each component tracks photo popularity
+    stability.py         stage 3: subspace and single-vector stability
+    gallery.py           stage 3: patterns.html
+    features.py          stage 4: feature tests
+    cluster.py, visual.py           clusters and the visual test
+    era.py, era_predict.py, era_posthoc.py, image_stats.py, file_features.py
+                                    exploratory upload-era analyses
+scripts/
+  clean.py             stage 1   data/unsplash-lite/    -> data/processed/
+  decompose.py         stage 2   data/processed/        -> results/decomposition/
+  analyze.py           stage 3   results/decomposition/ -> results/<method>/, results/comparison.txt
+  features.py          stage 4   -> results/features/
+  run_pipeline.py      runs the stages, skipping up-to-date ones (--force reruns all)
+  embed.py, embed_dinov2.py, check_embeddings.py     image embeddings (separate environment)
+  count_components.py, cluster.py, visual_test.py, final_summary.py, make_figures.py
+  explore_metadata.py, era_analysis.py, era_features.py, era_followup.py   exploratory era work
+tests/                 one test file per area; run with `conda run -n cse422 pytest`
+```
+
+Rules that keep the stages independent:
+- Only `data.py` reads the raw files. `matrix.py` owns the file formats in `data/processed/`.
+- A method in `decompose/` takes a matrix and returns a `Decomposition`, with no file reading or cleaning. To add a method, add a file with a `fit` function and register it in `METHODS`.
+- Functions in `analysis/` skip the first `n_trivial` components of a `Decomposition`, so they work for any method.
+
+Every module starts with a docstring describing its role in the pipeline and what its functions do.
 
 ## Clusters and the visual test
 

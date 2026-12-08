@@ -1,4 +1,9 @@
-"""Tests for src/analysis/: spectrum, popularity, stability, gallery."""
+"""Tests for stage 3: src/analysis/ (spectrum, popularity, stability, gallery).
+
+Covers split-half stability with either method, the spectrum table and SVD
+sanity checks (including a failing case), concentrated components, popularity
+correlations, and HTML escaping in the gallery.
+"""
 
 import numpy as np
 import pandas as pd

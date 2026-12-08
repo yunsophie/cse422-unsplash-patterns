@@ -5,12 +5,16 @@ Run from the project root:
     conda run -n cse422 python scripts/run_pipeline.py            # skip up-to-date stages
     conda run -n cse422 python scripts/run_pipeline.py --force    # rerun everything
 
-Accepts the same flags as src/config.py (e.g. --min-photo, --k, --method).
+Calls the run(cfg) function of scripts/clean.py, scripts/decompose.py,
+scripts/analyze.py and scripts/features.py in that order, with one Config
+built from src/config.py.
+Accepts the same flags (e.g. --min-photo, --k, --method), plus --force.
 
 A stage is skipped if all of its output files exist and were made with the
-current settings (recorded in clean_config.json, decomposition/<method>.json,
-<method>/analysis_config.json and features/features_config.json). If a stage
-reruns, every later stage reruns too, since its input changed.
+current settings (recorded in data/processed/clean_config.json,
+results/decomposition/<method>.json, results/<method>/analysis_config.json and
+results/features/features_config.json). If a stage reruns, every later stage
+reruns too, since its input changed.
 """
 
 from __future__ import annotations

@@ -1,7 +1,24 @@
-"""The Decomposition result type, the shared SVD helper, and save/load.
+"""Stage 2 pieces every method shares: the result type, truncated SVD, save/load.
 
-Every method in ``src/decompose/`` takes a photo-by-collection matrix and
-returns a :class:`Decomposition`. Methods must not read files or clean data.
+Pipeline role: imported by every method module (svd, svd_reg, pca,
+pca_normalized), and by every module in
+src/analysis/ (for the Decomposition type). Imports nothing from the project.
+
+  Decomposition  dataclass holding one method's result: method name,
+                 U (photos x k), s (k), Vt (k x collections), n_trivial (how
+                 many leading components analysis should skip), and extra
+                 (method-specific numbers or arrays). nontrivial(n) gives the
+                 indices of the first n components analysis should use.
+  top_svd        truncated SVD using scipy.sparse.linalg.svds (ARPACK). It
+                 computes only the top k singular triplets, which are exact to
+                 machine precision (the same as the first k of a full SVD).
+                 Seeded start vector (repeatable results), sorted largest
+                 first, and a sign convention (the largest-magnitude entry of
+                 each U column is positive).
+  save / load    one .npz file per Decomposition, without pickling
+
+Rule for every method: take a matrix and return a Decomposition, with no file
+reading and no cleaning.
 """
 
 from __future__ import annotations

@@ -1,4 +1,15 @@
-"""Stage 2: decomposition methods. Each ``fit(A, k, seed)`` returns a Decomposition.
+"""Stage 2: the decomposition methods, all with the same interface.
+
+Pipeline role: scripts/decompose.py fits each method on the cleaned matrix;
+scripts/analyze.py passes the fit functions (get_fit) to the stability check,
+which refits them on random halves of the data.
+
+  base.py   Decomposition (the result every method returns), top_svd (the
+            shared truncated-SVD helper), save/load (.npz files)
+
+Each method module has fit(A, k, seed) -> Decomposition; METHODS maps the
+method names to them. To add a method, write such a module and add it to
+METHODS.
 
     svd             normalized SVD of D_p^-1/2 A D_c^-1/2              (n_trivial = 1)
     svd-reg         regularized: (D_p + tau_p)^-1/2 A (D_c + tau_c)^-1/2 (n_trivial = 1)

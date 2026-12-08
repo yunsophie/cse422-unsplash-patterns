@@ -1,13 +1,41 @@
-"""Load, clean, and filter the Unsplash Lite collections data.
+"""Stage 1, part 1: read the raw Unsplash TSV files and clean the rows.
 
-The raw data is one or more tab-separated files named ``collections.tsv*``.
-Each row says that one photo was saved to one collection. Photo information
-(image URLs, descriptions) comes from ``photos.tsv*``.
+Pipeline role: used by scripts/clean.py, and by the scripts and modules that
+need other photo columns (read_photos); src/matrix.py imports its column-name
+constants. Imports nothing from the project. Everything here works on pandas
+DataFrames of rows; turning rows into a matrix happens in src/matrix.py.
+
+Input files (in data/unsplash-lite/)
+  collections.tsv*  one row per (photo, collection) save. Required columns:
+                    photo_id, collection_id, collection_title,
+                    photo_collected_at. Optional: collection_type
+                    ("collection" for user-made, "topic" for Unsplash's own).
+  photos.tsv*       one row per photo. photo_info keeps PHOTO_INFO_COLUMNS for
+                    the gallery; read_photos keeps every column.
+
+Reading
+  find_files, find_collection_files, find_photo_files   locate the *.tsv* files
+  read_tsv           read every column as a string, so IDs stay exact; only
+                     empty fields become NaN; quoted tabs and line breaks in
+                     titles are handled
+  read_collections   read_tsv, checking the required collection columns
+  read_photos        read_tsv, checking that photo_id is unique
+  photo_info         the gallery columns for a list of photo IDs, in that order
+
+Cleaning (each returns a new DataFrame)
+  drop_missing_ids      drop rows with a missing or blank photo_id/collection_id
+  drop_duplicate_pairs  drop repeated (photo_id, collection_id) pairs
+  drop_topics           drop rows with collection_type == "topic"
+  clean_collections     the three steps above in order (topics only unless
+                        keep_topics=True); also returns how many rows each
+                        step dropped
+  filter_pairs          repeatedly drop photos in < min_photo collections and
+                        collections with < min_coll photos until nothing changes
 
 Typical use::
 
     df = read_collections(find_collection_files("data/unsplash-lite"))
-    df, stats = clean_collections(df)  # drops topic rows by default
+    df, dropped = clean_collections(df)  # drops topic rows by default
     df = filter_pairs(df, min_photo=5, min_coll=5)
 """
 

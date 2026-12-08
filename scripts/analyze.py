@@ -4,6 +4,10 @@ Run from the project root:
 
     conda run -n cse422 python scripts/analyze.py --method all
 
+Uses src/analysis/ (every report), src/decompose/ (load, and get_fit for the
+stability refits), src/matrix.py (load_processed) and src/config.py. The
+previous stage is scripts/decompose.py.
+
 Reads the processed folder (default data/processed/) and
 results/decomposition/<method>.npz. Stops with an error if a decomposition
 does not match the processed data (different shape or cleaning settings).

@@ -4,6 +4,10 @@ Run from the project root:
 
     conda run -n cse422 python scripts/clean.py --min-photo 5 --min-coll 5
 
+Uses src/data.py (reading, cleaning, filtering), src/matrix.py (building the
+matrix, largest component, saving) and src/config.py (settings). The next
+stage is scripts/decompose.py.
+
 Reads collections.tsv* and photos.tsv* from the raw folder (default
 data/unsplash-lite/). Drops missing IDs and duplicate pairs, drops Unsplash
 topic rows (unless --keep-topics), filters to photos in >= min_photo

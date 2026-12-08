@@ -1,9 +1,18 @@
-"""Centered PCA of the raw 0/1 photo-by-collection matrix.
+"""Stage 2 method "pca": truncated PCA of the raw 0/1 matrix.
 
-PCA = subtract each column's mean (each collection's share of photos), then
-take the top singular vectors. Subtracting the mean would make every entry
-nonzero (a dense ~22,700 x 109,000 matrix, ~20 GB), so instead we give svds
-a LinearOperator that multiplies by the centered matrix without building it:
+Pipeline role: METHODS["pca"] in src/decompose/__init__.py. Uses top_svd and
+Decomposition from base.py.
+
+  centered(A)       the column-centered matrix A - 1 mu^T as a LinearOperator,
+                    plus its total variance
+  fit(A, k, seed)   top-k SVD of the centered matrix -> Decomposition with
+                    n_trivial = 1 and extra = {"variance_explained":
+                    s^2 / total, "total_variance": total}
+
+PCA subtracts each column's mean (each collection's share of photos), then
+takes the top singular vectors. Subtracting the mean would make every entry
+nonzero (a dense ~22,700 x 109,000 matrix, about 20 GB), so svds is given a
+LinearOperator that multiplies by the centered matrix without building it:
 
     (A - 1 mu^T) x    = A x   - 1 (mu . x)
     (A - 1 mu^T)^T y  = A^T y - mu (1 . y)
@@ -14,9 +23,9 @@ is below the noise maximum at rank 1 (117.7): in shuffled matrices with the
 same counts, popularity is the only structure and forms an even larger first
 component. Analysis therefore starts at component 2, as for svd.
 
-(Moved from src/pca.py: the ``centered`` LinearOperator. Unlike that script,
-this centers the raw matrix A, not the normalized one; a normalized-then-
-centered variant could be added later as a separate method.)
+(Moved from src/pca.py: the centered LinearOperator. Unlike that script, this
+centers the raw matrix A, not the normalized one; centering the normalized
+matrix is the separate method "pca-normalized".)
 """
 
 from __future__ import annotations

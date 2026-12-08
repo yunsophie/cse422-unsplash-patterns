@@ -1,15 +1,22 @@
-"""Normalized SVD of the photo-by-collection matrix.
+"""Stage 2 method "svd": truncated SVD of the normalized matrix.
 
-M = D_p^(-1/2) A D_c^(-1/2), where D_p holds each photo's number of
-collections (row sums of A) and D_c each collection's number of photos
-(column sums). This keeps popular photos and huge collections from taking
-over the top components (the same normalization spectral clustering uses).
+Pipeline role: METHODS["svd"] in src/decompose/__init__.py. Uses top_svd and
+Decomposition from base.py.
 
-The top singular value of M is exactly 1 on a connected graph, with
-U[:, 0] proportional to sqrt(photo counts). That component only reflects
-popularity, so ``n_trivial = 1``.
+  normalize(A)        returns M = D_p^(-1/2) A D_c^(-1/2)
+  fit(A, k, seed)     top-k SVD of M -> Decomposition with n_trivial = 1 and
+                      extra = {"share": s^2 / ||M||_F^2, "frobenius_sq": ||M||_F^2}
 
-(Moved from src/svd_patterns.py: ``normalize`` and the SVD call.)
+D_p holds each photo's number of collections (row sums of A) and D_c each
+collection's number of photos (column sums). Dividing by them keeps popular
+photos and huge collections from taking over the top components; it is the
+same normalization spectral clustering uses.
+
+The top singular value of M is exactly 1 on a connected graph, with U[:, 0]
+proportional to sqrt(photo counts). That component only reflects popularity,
+so n_trivial = 1 and analysis starts at component 2.
+
+(Moved from src/svd_patterns.py: normalize and the SVD call.)
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Split-half stability: do the components come back on independent data?
+"""Stage 3: split-half stability, i.e. do the components come back on independent data?
 
 Pipeline role: used by scripts/analyze.py, which passes each method's fit
 function, so the same code works for every method. Imports Decomposition
