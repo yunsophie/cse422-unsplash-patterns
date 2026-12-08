@@ -1,7 +1,8 @@
 """Visual test: can a photo's cluster be predicted from what the photo looks like?
 
-Pipeline role: used by scripts/visual_test.py, with cluster labels from
-scripts/cluster.py and CLIP image embeddings from scripts/embed.py.
+Pipeline role: used by scripts/07_visual_test.py (which loads the embeddings
+with src.utils.load_embeddings), with cluster labels from
+scripts/06_cluster.py and CLIP image embeddings from scripts/05_embed_clip.py.
 
 A cluster is "visual" if its photos can be told apart from other clusters by
 their images alone. One multinomial logistic regression (standardized
@@ -17,8 +18,6 @@ fixed here as constants so they cannot be tuned afterwards:
     not visual  the upper end of the interval < 0.3
     mixed       otherwise
 
-  load_embeddings     embeddings aligned to photo_ids.txt, with a mask of the
-                      photos that have one (3 have NaN rows)
   out_of_fold_predict cross-validated predictions (standardizing inside each fold)
   bootstrap_interval  95% percentile bootstrap interval for a recall
   visual_label        the rule above
@@ -43,19 +42,6 @@ from sklearn.preprocessing import StandardScaler
 #: Decided before the visual test was run; do not change after seeing results.
 VISUAL_LOWER = 0.6
 NOT_VISUAL_UPPER = 0.3
-
-
-def load_embeddings(emb_path: Path, photo_ids) -> tuple[np.ndarray, np.ndarray]:
-    """Embeddings in the order of ``photo_ids``, and a mask of rows without NaN.
-
-    Raises ValueError if the embedding file's IDs are not exactly photo_ids.
-    """
-    emb_path = Path(emb_path)
-    E = np.load(emb_path)
-    ids = emb_path.with_name(emb_path.stem + "_ids.txt").read_text(encoding="utf-8").splitlines()
-    if ids != list(photo_ids) or len(E) != len(ids):
-        raise ValueError(f"{emb_path} rows do not match photo_ids.txt")
-    return E, ~np.isnan(E).any(axis=1)
 
 
 def make_classifier(seed: int = 0):

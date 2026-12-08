@@ -1,6 +1,6 @@
 """Stage 1, part 2: the photo-by-collection matrix, its graph, and data/processed/.
 
-Pipeline role: scripts/clean.py uses it to build and save the matrix;
+Pipeline role: scripts/01_clean.py uses it to build and save the matrix;
 the later scripts read it back with load_processed or load_matrix. Imports column-name constants from src/data.py.
 
 The matrix: A[i, j] = 1.0 if photo photo_ids[i] is in collection
@@ -24,7 +24,7 @@ Files in data/processed/ (save function -> load function)
   collections.csv             (load checks the labels match the matrix shape)
   photos.csv                save_photo_info -> load_photo_info
                               (load checks rows are in matrix row order)
-  clean_config.json         written by scripts/clean.py (settings used)
+  clean_config.json         written by scripts/01_clean.py (settings used)
   load_processed            loads all of the above into a Processed object
 """
 

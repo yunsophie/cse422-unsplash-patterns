@@ -1,6 +1,6 @@
 """Stage 3: degree-adjusted scores, row-normalized scores, and effective sizes.
 
-Pipeline role: used by scripts/analyze.py, popularity.py and stability.py.
+Pipeline role: used by scripts/03_analyze.py, popularity.py and stability.py.
 Imports Decomposition from src/decompose/base.py.
 
 Why adjust: in the normalized methods, the raw photo scores U[:, j] are

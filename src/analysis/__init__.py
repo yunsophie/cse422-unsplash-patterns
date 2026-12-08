@@ -1,11 +1,12 @@
-"""Stage 3 (and later steps): analysis of a Decomposition and of its scores.
+"""Core analysis of a Decomposition and of its scores (stages 3, 4, 6 and 7).
 
-Pipeline role: scripts/analyze.py calls the stage-3 modules for each method
-and writes results/<method>/ and results/comparison.txt; the later scripts
-(features, cluster, visual_test, era_*) use the others. Every function takes
-a Decomposition or plain arrays, so it works for any method.
+Pipeline role: scripts/03_analyze.py calls the stage-3 modules for each method
+and writes results/<method>/ and results/comparison.txt; scripts/04_features.py,
+06_cluster.py and 07_visual_test.py use the others. Every function takes a
+Decomposition or plain arrays, so it works for any method. The exploratory
+upload-era modules are in src/exploratory/.
 
-Stage 3 (scripts/analyze.py):
+Stage 3 (scripts/03_analyze.py):
   scores.py       degree-adjusted and row-normalized scores, effective sizes
   null.py         comparison against noise (shuffled matrices, parallel analysis)
   spectrum.py     singular values, gaps, scree and noise plots, sanity checks,
@@ -15,18 +16,12 @@ Stage 3 (scripts/analyze.py):
   stability.py    subspace stability (principal angles) and single-vector stability
   gallery.py      patterns.html: top and bottom collections and photos per component
 
-After the pipeline:
+Later stages:
   features.py     stage 4 feature tests: which information explains each
-                  component (scripts/features.py)
-  cluster.py      clustering photos on their component scores (scripts/cluster.py)
+                  component (scripts/04_features.py)
+  cluster.py      clustering photos on their component scores (scripts/06_cluster.py)
   visual.py       visual test: can a photo's cluster be predicted from its
-                  image? (scripts/visual_test.py)
-  era.py          exploratory upload-era follow-up (scripts/era_analysis.py)
-  era_predict.py  cross-validated prediction for the era feature test
-                  (scripts/era_features.py)
-  image_stats.py  low-level image statistics (era feature test)
-  file_features.py  file and camera details (era feature test)
-  era_posthoc.py  helpers for the post-hoc era follow-up (scripts/era_followup.py)
+                  image? (scripts/07_visual_test.py)
 
 Shared conventions: functions skip the first decomp.n_trivial components. The
 stage-3 tables number components from 1 counting trivial ones (so svd's first

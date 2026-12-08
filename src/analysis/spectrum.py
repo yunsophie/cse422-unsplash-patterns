@@ -1,6 +1,6 @@
 """Stage 3: the spectrum of a Decomposition, sanity checks, titles, and plots.
 
-Pipeline role: used by scripts/analyze.py (scree.png, null_comparison.png,
+Pipeline role: used by scripts/03_analyze.py (scree.png, null_comparison.png,
 summary.txt, comparison.txt); gallery.py uses share_of_total. Imports
 Decomposition from src/decompose/base.py.
 

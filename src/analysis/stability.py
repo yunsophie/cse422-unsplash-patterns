@@ -1,6 +1,6 @@
 """Stage 3: split-half stability, i.e. do the components come back on independent data?
 
-Pipeline role: used by scripts/analyze.py, which passes each method's fit
+Pipeline role: used by scripts/03_analyze.py, which passes each method's fit
 function, so the same code works for every method. Imports Decomposition
 from src/decompose/base.py and degree_adjusted from scores.py.
 

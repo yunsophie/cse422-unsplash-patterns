@@ -1,6 +1,6 @@
 """Stage 3: how much each component tracks photo popularity.
 
-Pipeline role: used by scripts/analyze.py (summary.txt, comparison.txt).
+Pipeline role: used by scripts/03_analyze.py (summary.txt, comparison.txt).
 Imports Decomposition from src/decompose/base.py.
 
   popularity_correlations  Spearman correlation between each photo's number of

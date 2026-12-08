@@ -1,6 +1,6 @@
 """Stage 3: patterns.html, a web page showing what each component looks like.
 
-Pipeline role: used by scripts/analyze.py, which passes the collection titles
+Pipeline role: used by scripts/03_analyze.py, which passes the collection titles
 and the photo table from data/processed/photos.csv. Imports Decomposition
 from src/decompose/base.py and share_of_total from spectrum.py.
 

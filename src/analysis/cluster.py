@@ -1,7 +1,7 @@
 """Clustering photos on their component scores, and describing the clusters.
 
-Pipeline role: used by scripts/cluster.py (and the cluster labels it saves
-are the input of scripts/visual_test.py). Imports from scores.py,
+Pipeline role: used by scripts/06_cluster.py (and the cluster labels it saves
+are the input of scripts/07_visual_test.py). Imports from scores.py,
 stability.py, gallery.py and src/decompose/base.py.
 
 Features and clustering

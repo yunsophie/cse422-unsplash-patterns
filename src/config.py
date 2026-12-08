@@ -24,7 +24,7 @@ Contents
 
 Stamp files: each stage writes the settings it used (data/processed/
 clean_config.json, results/decomposition/<method>.json,
-results/<method>/analysis_config.json, results/features/features_config.json). scripts/analyze.py uses them to refuse
+results/<method>/analysis_config.json, results/features/features_config.json). scripts/03_analyze.py uses them to refuse
 a decomposition made from different data, and scripts/run_pipeline.py uses
 them to decide which stages to skip.
 
@@ -55,7 +55,7 @@ class Config:
     raw_dir: Path = ROOT / "data" / "unsplash-lite"
     processed_dir: Path = ROOT / "data" / "processed"
     results_dir: Path = ROOT / "results"
-    embeddings_dir: Path = ROOT / "data" / "embeddings"  # CLIP output of scripts/embed.py
+    embeddings_dir: Path = ROOT / "data" / "embeddings"  # CLIP output of scripts/05_embed_clip.py
 
     # Stage 1: cleaning
     min_photo: int = 5  # keep photos in at least this many collections
@@ -86,7 +86,7 @@ class Config:
     feature_components: int = 15  # non-trivial components predicted from features
     feature_folds: int = 5  # cross-validation folds (held-out R^2)
 
-    # Clustering (scripts/cluster.py)
+    # Clustering (scripts/06_cluster.py)
     cluster_methods: tuple[str, ...] = ("svd-reg", "svd", "pca")
     cluster_k_candidates: tuple[int, ...] = (6, 8, 10, 12, 15, 20)
     cluster_k_method: str = "svd-reg"  # the method K is chosen with
@@ -99,7 +99,7 @@ class Config:
     coherence_pairs: int = 2000  # random photo pairs per cluster (keyword Jaccard)
     coherence_baseline_groups: int = 5  # random groups for the Jaccard baseline
 
-    # Visual test (scripts/visual_test.py); the label thresholds are fixed
+    # Visual test (scripts/07_visual_test.py); the label thresholds are fixed
     # constants in src/analysis/visual.py, not settings.
     visual_folds: int = 5
     visual_bootstrap: int = 1000
@@ -166,7 +166,7 @@ def add_config_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     g.add_argument("--processed-dir", type=Path, help=f"cleaned matrix (default {d.processed_dir})")
     g.add_argument("--results-dir", type=Path, help=f"results (default {d.results_dir})")
     g.add_argument("--embeddings-dir", type=Path,
-                   help=f"CLIP embeddings from scripts/embed.py (default {d.embeddings_dir})")
+                   help=f"CLIP embeddings from scripts/05_embed_clip.py (default {d.embeddings_dir})")
     g.add_argument("--min-photo", type=int, help=f"min collections per photo (default {d.min_photo})")
     g.add_argument("--min-coll", type=int, help=f"min photos per collection (default {d.min_coll})")
     g.add_argument("--keep-topics", action="store_true", default=None,
