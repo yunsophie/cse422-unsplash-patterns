@@ -10,6 +10,7 @@ construction. Dividing each photo's row by sqrt(count) undoes that:
 
     method           photo rows divided by      collection rows divided by
     svd              sqrt(photo count)          sqrt(collection size)
+    pca-normalized   sqrt(photo count)          sqrt(collection size)
     svd-reg          sqrt(photo count + tau_p)  sqrt(collection size + tau_c)
     pca              (unchanged)                (unchanged)
 
@@ -32,7 +33,7 @@ import scipy.sparse as sp
 from src.decompose.base import Decomposition
 
 #: Methods whose scores are rescaled, and the extra key holding their tau (if any).
-_SCALED = {"svd": None, "svd-reg": ("tau_p", "tau_c")}
+_SCALED = {"svd": None, "pca-normalized": None, "svd-reg": ("tau_p", "tau_c")}
 _UNSCALED = {"pca"}
 
 
