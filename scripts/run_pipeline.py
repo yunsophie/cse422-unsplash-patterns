@@ -1,18 +1,20 @@
-"""Run the whole pipeline: clean -> decompose -> analyze.
+"""Run the whole pipeline: clean -> decompose -> analyze -> features.
 
 Run from the project root:
 
     conda run -n cse422 python scripts/run_pipeline.py            # skip up-to-date stages
     conda run -n cse422 python scripts/run_pipeline.py --force    # rerun everything
 
-Calls the run(cfg) function of scripts/clean.py, scripts/decompose.py and
-scripts/analyze.py in that order, with one Config built from src/config.py.
+Calls the run(cfg) function of scripts/clean.py, scripts/decompose.py,
+scripts/analyze.py and scripts/features.py in that order, with one Config
+built from src/config.py.
 Accepts the same flags (e.g. --min-photo, --k, --method), plus --force.
 
 A stage is skipped if all of its output files exist and were made with the
 current settings (recorded in data/processed/clean_config.json,
-results/decomposition/<method>.json and results/<method>/analysis_config.json).
-If a stage reruns, every later stage reruns too, since its input changed.
+results/decomposition/<method>.json, results/<method>/analysis_config.json and
+results/features/features_config.json). If a stage reruns, every later stage
+reruns too, since its input changed.
 """
 
 from __future__ import annotations
@@ -81,7 +83,7 @@ def decompose_status(cfg: Config) -> str | None:
 
 def analyze_status(cfg: Config) -> str | None:
     """Return why stage 3 must run, or None if it is up to date."""
-    files = [cfg.results_dir / "comparison.txt"]
+    files = [cfg.results_dir / "comparison.txt", cfg.results_dir / "null_comparison.png"]
     for method in cfg.methods:
         files += [cfg.method_dir(method) / f for f in ANALYSIS_FILES]
     gone = missing(files)
@@ -96,7 +98,13 @@ def analyze_status(cfg: Config) -> str | None:
     return None
 
 
-STAGES = [("clean", clean_status), ("decompose", decompose_status), ("analyze", analyze_status)]
+def features_status(cfg: Config) -> str | None:
+    """Return why stage 4 (feature tests) must run, or None if it is up to date."""
+    return load_stage("features").status(cfg)
+
+
+STAGES = [("clean", clean_status), ("decompose", decompose_status), ("analyze", analyze_status),
+          ("features", features_status)]
 
 
 def run(cfg: Config, force: bool = False) -> list[str]:

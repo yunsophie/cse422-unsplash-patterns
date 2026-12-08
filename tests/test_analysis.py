@@ -1,7 +1,7 @@
 """Tests for stage 3: src/analysis/ (spectrum, popularity, stability, gallery).
 
 Covers split-half stability with either method, the spectrum table and SVD
-sanity checks (including a failing case), fringe counts, popularity
+sanity checks (including a failing case), concentrated components, popularity
 correlations, and HTML escaping in the gallery.
 """
 
@@ -11,7 +11,7 @@ import pytest
 
 from src.analysis.gallery import gallery_html, thumbnail_url
 from src.analysis.popularity import popularity_correlations
-from src.analysis.spectrum import fringe_counts, spectrum_table, svd_sanity_checks
+from src.analysis.spectrum import spectrum_table, svd_sanity_checks
 from src.analysis.stability import split_half, split_half_stability
 from src.decompose import METHODS
 
@@ -23,7 +23,7 @@ def test_stability_runs_with_either_fit(method, planted):
     t = res.table
     assert len(t) == 3
     assert t["mean_best_cos"].between(0, 1 + 1e-9).all()
-    first = 2 if method == "svd" else 1  # svd skips its trivial component
+    first = 2  # both svd and pca skip their first (popularity) component
     assert list(t["component"]) == [first, first + 1, first + 2]
     assert len(res.splits) == 2
 
@@ -69,20 +69,29 @@ def test_sanity_check_reports_failure(planted):
     assert not checks["top_singular_value_ok"] and not checks["passed"]
 
 
-def test_fringe_counts_skip_trivial_and_count_large_scores():
+def test_effective_sizes_skip_trivial_and_detect_small_groups():
+    # Replaces the old fringe-count test: a component concentrated on 4 photos
+    # has an effective size of 4; an evenly spread one has n. (pca: no degree
+    # adjustment, so U is used as is.)
+    import scipy.sparse as sp
+
+    from src.analysis.scores import effective_sizes
     from src.decompose.base import Decomposition
 
     n = 100
     U = np.zeros((n, 3))
-    U[:, 0] = 1 / np.sqrt(n)  # even spread: no large scores
-    U[:4, 1] = 0.5  # concentrated on 4 photos: a fringe component
-    U[:, 2] = 1 / np.sqrt(n)
-    d = Decomposition("svd", U, np.array([1.0, 0.5, 0.4]), np.zeros((3, 5)), n_trivial=1)
-    t = fringe_counts(d, n_components=10, multiplier=3.0)
+    U[:, 0] = 1 / np.sqrt(n)
+    U[:4, 1] = 0.5  # concentrated on 4 photos
+    U[:, 2] = 1 / np.sqrt(n)  # evenly spread
+    Vt = np.ones((3, 5)) / np.sqrt(5)
+    d = Decomposition("pca", U, np.array([1.0, 0.5, 0.4]), Vt, n_trivial=1)
+    t = effective_sizes(d, sp.csr_matrix(np.ones((n, 5))), n_components=10)
     assert list(t["component"]) == [2, 3]
-    assert list(t["n_large"]) == [4, 0]
+    np.testing.assert_allclose(t["eff_photos"], [4, 100])
+    np.testing.assert_allclose(t["eff_collections"], [5, 5])
 
 
+@pytest.mark.filterwarnings("ignore:An input array is constant")
 def test_popularity_correlation_detects_popularity():
     from src.decompose.base import Decomposition
 
@@ -90,8 +99,11 @@ def test_popularity_correlation_detects_popularity():
     U = np.column_stack([np.sqrt(counts), counts, -counts[::-1]])
     U /= np.linalg.norm(U, axis=0)
     d = Decomposition("pca", U, np.ones(3), np.zeros((3, 2)), n_trivial=0)
-    t = popularity_correlations(d, counts, n_components=3)
-    np.testing.assert_allclose(t["spearman_rho"], [1.0, 1.0, -1.0])
+    adjusted = np.column_stack([np.ones(50), np.sqrt(counts), counts[::-1]])
+    t = popularity_correlations(d, counts, n_components=3, adjusted=adjusted)
+    np.testing.assert_allclose(t["spearman_raw"], [1.0, 1.0, -1.0])
+    assert np.isnan(t["spearman_adjusted"][0])  # constant scores: undefined
+    np.testing.assert_allclose(t["spearman_adjusted"][1:], [1.0, -1.0])
 
 
 def test_gallery_escapes_titles_and_attributes():

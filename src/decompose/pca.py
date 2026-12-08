@@ -6,7 +6,7 @@ Decomposition from base.py.
   centered(A)       the column-centered matrix A - 1 mu^T as a LinearOperator,
                     plus its total variance
   fit(A, k, seed)   top-k SVD of the centered matrix -> Decomposition with
-                    n_trivial = 0 and extra = {"variance_explained":
+                    n_trivial = 1 and extra = {"variance_explained":
                     s^2 / total, "total_variance": total}
 
 PCA subtracts each column's mean (each collection's share of photos), then
@@ -17,12 +17,15 @@ LinearOperator that multiplies by the centered matrix without building it:
     (A - 1 mu^T) x    = A x   - 1 (mu . x)
     (A - 1 mu^T)^T y  = A^T y - mu (1 . y)
 
-n_trivial = 0: centering already removes the overall average, so every
-component is a candidate theme.
+``n_trivial = 1``: component 1 is a popularity component, not a theme. On the
+real data it correlates 0.94 with photo count, and its singular value (95.5)
+is below the noise maximum at rank 1 (117.7): in shuffled matrices with the
+same counts, popularity is the only structure and forms an even larger first
+component. Analysis therefore starts at component 2, as for svd.
 
 (Moved from src/pca.py: the centered LinearOperator. Unlike that script, this
-centers the raw matrix A, not the normalized one. Centering the normalized
-matrix could be added later as a separate method, "pca-normalized".)
+centers the raw matrix A, not the normalized one; centering the normalized
+matrix is the separate method "pca-normalized".)
 """
 
 from __future__ import annotations
@@ -72,6 +75,6 @@ def fit(A: sp.spmatrix, k: int, seed: int = 0) -> Decomposition:
         U=U,
         s=s,
         Vt=Vt,
-        n_trivial=0,
+        n_trivial=1,
         extra={"variance_explained": s ** 2 / total, "total_variance": total},
     )

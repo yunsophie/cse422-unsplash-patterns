@@ -1,6 +1,6 @@
 """CSE 422 final project: patterns in Unsplash photo collections.
 
-The code is a three-stage pipeline. Each stage is a script in scripts/ that
+The core is a four-stage pipeline. Each stage is a script in scripts/ that
 reads the previous stage's files from disk, so any stage can be rerun alone.
 
     data/unsplash-lite/        raw Unsplash Lite TSV files (downloaded)
@@ -15,9 +15,13 @@ reads the previous stage's files from disk, so any stage can be rerun alone.
          v
     results/<method>/          scree.png, patterns.html, stability.txt, summary.txt
     results/comparison.txt     all methods side by side
+         |  scripts/features.py    uses src/analysis/features.py
+         v
+    results/features/          feature tests
 
-scripts/run_pipeline.py runs the three stages in order and skips stages whose
-output is up to date.
+scripts/run_pipeline.py runs the four stages in order and skips stages whose
+output is up to date. Later scripts (embeddings, clusters, the visual test,
+and the exploratory upload-era analyses) read these outputs; see the README.
 
 Modules (-> means "imports from"):
 
@@ -26,9 +30,11 @@ Modules (-> means "imports from"):
     matrix.py     stage 1: sparse matrix, connected components,
                   save/load of data/processed/               -> data
     decompose/    stage 2: base.py (Decomposition, top_svd, save/load),
-                  svd.py, pca.py                              -> decompose.base
-    analysis/     stage 3: spectrum, popularity, stability,
-                  gallery                                     -> decompose
+                  svd, svd_reg, pca, pca_normalized           -> decompose.base
+    analysis/     stage 3: scores, null, spectrum, popularity,
+                  stability, gallery; stage 4: features; later
+                  steps: cluster, visual, era*, image_stats,
+                  file_features                               -> decompose
 
 Rules that keep the stages independent:
   - Only data.py reads the raw files. matrix.py defines the formats of the

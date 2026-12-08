@@ -1,6 +1,7 @@
 """Stage 1, part 1: read the raw Unsplash TSV files and clean the rows.
 
-Pipeline role: used by scripts/clean.py; src/matrix.py imports its column-name
+Pipeline role: used by scripts/clean.py, and by the scripts and modules that
+need other photo columns (read_photos); src/matrix.py imports its column-name
 constants. Imports nothing from the project. Everything here works on pandas
 DataFrames of rows; turning rows into a matrix happens in src/matrix.py.
 
@@ -9,8 +10,8 @@ Input files (in data/unsplash-lite/)
                     photo_id, collection_id, collection_title,
                     photo_collected_at. Optional: collection_type
                     ("collection" for user-made, "topic" for Unsplash's own).
-  photos.tsv*       one row per photo. Only PHOTO_INFO_COLUMNS are kept (for
-                    the gallery).
+  photos.tsv*       one row per photo. photo_info keeps PHOTO_INFO_COLUMNS for
+                    the gallery; read_photos keeps every column.
 
 Reading
   find_files, find_collection_files, find_photo_files   locate the *.tsv* files
@@ -215,3 +216,25 @@ def filter_pairs(
         if keep.all():
             return df.reset_index(drop=True)
         df = df[keep]
+
+
+def read_keywords(paths: list[str | Path]) -> pd.DataFrame:
+    """Read keywords.tsv* (one row per photo-keyword pair; see read_tsv).
+
+    Returns columns photo_id and keyword, with keywords stripped and
+    lowercased, and duplicate pairs and empty keywords removed. Every source
+    is kept: keywords added by people and by Unsplash's AI tagging services.
+    """
+    df = read_tsv(paths, [PHOTO, "keyword"])[[PHOTO, "keyword"]].dropna()
+    df["keyword"] = df["keyword"].str.strip().str.lower()
+    df = df[df["keyword"] != ""]
+    return df.drop_duplicates().reset_index(drop=True)
+
+
+def keyword_sets(keywords: pd.DataFrame, photo_ids) -> list[frozenset]:
+    """One frozenset of keywords per photo ID, in the order of ``photo_ids``.
+
+    Photos with no keywords get an empty set.
+    """
+    grouped = keywords.groupby(PHOTO)["keyword"].agg(frozenset)
+    return [grouped.get(pid, frozenset()) for pid in photo_ids]

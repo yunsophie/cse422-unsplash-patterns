@@ -1,4 +1,4 @@
-"""Stage 1 of 3: clean the raw Unsplash Lite files into the photo-by-collection matrix.
+"""Stage 1: clean the raw Unsplash Lite files into the photo-by-collection matrix.
 
 Run from the project root:
 

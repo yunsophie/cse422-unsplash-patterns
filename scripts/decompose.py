@@ -1,10 +1,10 @@
-"""Stage 2 of 3: decompose the cleaned matrix with SVD and/or PCA.
+"""Stage 2: decompose the cleaned matrix (svd, svd-reg, pca, pca-normalized).
 
 Run from the project root:
 
     conda run -n cse422 python scripts/decompose.py --method all --k 30
 
-Uses src/matrix.py (load_processed), src/decompose/ (METHODS, save) and
+Uses src/matrix.py (load_processed), src/decompose/ (get_fit, save) and
 src/config.py (settings). The previous stage is scripts/clean.py; the next is
 scripts/analyze.py.
 
@@ -30,7 +30,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.config import Config, add_config_args, config_from_args, write_json  # noqa: E402
-from src.decompose import METHODS, save  # noqa: E402
+from src.decompose import get_fit, save  # noqa: E402
 from src.matrix import load_processed  # noqa: E402
 
 
@@ -45,7 +45,7 @@ def run(cfg: Config) -> None:
     out = cfg.decomposition_dir
     for method in cfg.methods:
         t0 = time.perf_counter()
-        decomp = METHODS[method](A, cfg.k, cfg.seed)
+        decomp = get_fit(method, cfg.reg_scale)(A, cfg.k, cfg.seed)
         seconds = time.perf_counter() - t0
         save(decomp, out / f"{method}.npz")
         write_json(out / f"{method}.json", {

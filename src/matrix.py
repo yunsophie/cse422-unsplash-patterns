@@ -1,8 +1,7 @@
 """Stage 1, part 2: the photo-by-collection matrix, its graph, and data/processed/.
 
 Pipeline role: scripts/clean.py uses it to build and save the matrix;
-scripts/decompose.py and scripts/analyze.py use load_processed to read it
-back. Imports column-name constants from src/data.py.
+the later scripts read it back with load_processed or load_matrix. Imports column-name constants from src/data.py.
 
 The matrix: A[i, j] = 1.0 if photo photo_ids[i] is in collection
 collection_ids[j], else 0. A is a scipy.sparse CSR matrix; rows and columns
