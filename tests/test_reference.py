@@ -127,6 +127,28 @@ def collect() -> dict:
     rob = pd.read_csv(RESULTS / "visual" / "robustness.csv")
     ref["visual_robustness"] = rob.astype(str).to_dict(orient="list")
 
+    era = RESULTS / "era"
+    corr = pd.read_csv(era / "correlations.csv")
+    r2 = pd.read_csv(era / "r2.csv")
+    one = pd.read_csv(era / "one_collection.csv", dtype={"collection_id": str})
+    coll = pd.read_csv(era / "collections.csv", dtype={"collection_id": str})
+    ref["era"] = {
+        "spearman": _table(corr, ["method", "component"], ["spearman"]),
+        "flagged": {m: [int(c) for c in g.loc[g["flagged"], "component"]]
+                    for m, g in corr.groupby("method")},
+        "r2": _table(r2, ["method", "component"],
+                     ["clip", "clip_photographer", "clip_photographer_year", "gain_year"]),
+        "one_collection": _table(one, ["method", "component"],
+                                 ["photos_dropped", "spearman", "clip", "clip_photographer",
+                                  "clip_photographer_year", "gain_year"]),
+        "one_collection_dropped": dict(zip(one["method"] + "|" + one["component"].astype(str),
+                                           one["collection_id"])),
+        "top_collections": {f"{m}|{c}|{s}": list(g["collection_id"]) for (m, c, s), g in
+                            coll.groupby(["method", "component", "side"])},
+        "median_save_lag_days": _table(coll, ["method", "component", "side", "rank"],
+                                       ["size", "median_save_lag_days"]),
+    }
+
     ref["features_r2"] = {}
     for m in METHODS:
         df = pd.read_csv(RESULTS / "features" / f"r2_{m}.csv")
@@ -164,7 +186,7 @@ def compare(expected, actual, path="") -> list[str]:
 
 
 def _outputs_present() -> bool:
-    return (PROCESSED / "A.npz").exists() and (RESULTS / "visual" / "summary.json").exists()
+    return (PROCESSED / "A.npz").exists() and (RESULTS / "era" / "r2.csv").exists()
 
 
 @pytest.mark.skipif(not _outputs_present(), reason="results/ or data/processed/ not present")

@@ -16,6 +16,12 @@ Reads the processed folder (data/processed/) and results/decomposition/
                                 first 10 non-trivial ones, colored by subject,
                                 with the 10 most extreme photos overall drawn
                                 on top and labeled by their top collection title
+    projections_era.png         svd-reg: the first non-trivial component against
+                                the one most correlated with upload date (|Spearman|,
+                                first 15 non-trivial; src/analysis/era.py), colored
+                                by upload year. Reads the raw photos file for the
+                                upload dates. Numbered as in the era stage and the
+                                feature tests, counting the trivial component.
 
 Scores and axis numbering:
     pca      U * s, original numbering, popularity component included
@@ -71,7 +77,9 @@ from src.analysis.scores import (  # noqa: E402
     degree_adjusted_collections,
     effective_sizes,
 )
+from src.analysis import era  # noqa: E402
 from src.config import add_config_args, config_from_args  # noqa: E402
+from src.data import find_photo_files, read_photos  # noqa: E402
 from src.decompose import load  # noqa: E402
 from src.decompose.base import Decomposition  # noqa: E402
 from src.matrix import load_processed  # noqa: E402
@@ -88,7 +96,6 @@ N_LABELED = 10
 PERCENTILES = (1, 99)
 MARGIN = 0.05  # fraction of the percentile range added on each side
 ERA_METHOD = "svd-reg"
-ERA_SEARCH = 10  # look for the most upload-date-correlated among these
 
 #: Subject categories and the title words that match them.
 CATEGORIES = {
@@ -299,8 +306,9 @@ def era_figure(x, y, year, a: int, b: int, rho: float, path: Path) -> int:
     ax.set_xlabel(f"component {a}")
     ax.set_ylabel(f"component {b}")
     ax.set_title(f"{ERA_METHOD} (degree-adjusted): {a} vs {b}, colored by upload year\n"
-                 f"Component {b} is the most upload-date-correlated of the first {ERA_SEARCH} "
-                 f"(Spearman {rho:+.2f}; exploratory)")
+                 f"Component {b} is the most upload-date-correlated of the first "
+                 f"{era.N_COMPONENTS} non-trivial (Spearman {rho:+.2f}).\n"
+                 "Components are numbered counting the trivial one.")
     cb = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=ERA_CMAP), ax=ax, extend="both",
                       shrink=0.8, pad=0.01)
     cb.set_label("upload year (colors span the 1st-99th percentile)")
@@ -423,7 +431,19 @@ def main() -> None:
                 "spearman_all": spearmanr(popularity, X[:, k]).statistic,
             })
     all_counts, s_counts = Counter(subjects), Counter(subj_s)
-    print("Wrote:", path1, path2, path3, sep="\n  ")
+    # Figure 4: upload time (src/analysis/era.py).
+    dates = era.upload_dates(read_photos(find_photo_files(cfg.raw_dir)), data.matrix.photo_ids)
+    year = (dates.dt.year + (dates.dt.dayofyear - 1)
+            / np.where(dates.dt.is_leap_year, 366.0, 365.0)).to_numpy(float)
+    era_scores, era_numbers = era.component_scores(decomps[ERA_METHOD], A)
+    corr = era.correlations(era_scores, era_numbers, dates, n_flag=1)
+    c = int(corr["spearman"].abs().idxmax())
+    first, other = (0, c) if c != 0 else (0, 1)
+    path4 = out_dir / "projections_era.png"
+    era_out = era_figure(era_scores[sample, first], era_scores[sample, other], year[sample],
+                         era_numbers[first], era_numbers[other], corr["spearman"][other], path4)
+
+    print("Wrote:", path1, path2, path3, path4, sep="\n  ")
     print(f"\nSample: {len(sample):,} of {n:,} photos (seed {cfg.seed})")
     print("\nSubject labels:")
     print(pd.DataFrame({"label": LEGEND_ORDER,
@@ -436,6 +456,10 @@ def main() -> None:
     print(f"Highlighted photos ({int(np.isin(extreme, sample).sum())} of {N_LABELED} also in the sample):")
     for i, lab in zip(extreme, labels):
         print(f"  {data.matrix.photo_ids[i]}  {on_tiny[i]:+.4f}  {subjects[i]:18s}  {lab}")
+    print(f"\n{ERA_METHOD} Spearman(upload date, component): "
+          + ", ".join(f"{n}: {r:+.2f}" for n, r in zip(corr["component"], corr["spearman"])))
+    print(f"projections_era.png: components {era_numbers[first]} vs {era_numbers[other]}; "
+          f"{era_out:,} points outside range")
 
 
 if __name__ == "__main__":

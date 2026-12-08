@@ -5,7 +5,7 @@ Lite format to a temporary folder (including a duplicate, a topic, and titles
 with a tab, a line break, "NA" and HTML). Checks that without CLIP embeddings
 the pipeline stops before the feature tests and prints the command that makes
 them; then writes small fake embeddings, runs the remaining stages, and checks
-that every output file is created. Then checks that a second run skips all six
+that every output file is created. Then checks that a second run skips all seven
 stages, and that changing --k reruns everything after clean.
 """
 
@@ -53,6 +53,8 @@ def write_raw_dataset(raw_dir: Path) -> None:
         "photo_image_url": [f"https://images.unsplash.com/photo-{p}" for p in ids],
         "photo_description": "",
         "ai_description": [f"photo {p}" for p in ids],
+        "photo_submitted_at": [f"{2016 + i % 5}-0{1 + i % 9}-15 10:00:00" for i in range(len(ids))],
+        "photographer_username": [f"user{i % 7}" for i in range(len(ids))],
     }).to_csv(raw_dir / "photos.tsv000", sep="\t", index=False)
     # Keywords (used by the cluster descriptions): one per planted group, plus one shared.
     pd.DataFrame({
@@ -131,6 +133,9 @@ def test_run_pipeline_end_to_end(tmp_path):
                  ("summary.json", "robustness.csv", "pipeline_settings.json")]
     expected += [results / "visual" / m / f for m in clustered
                  for f in ("visual_test.csv", "confusion.png", "overall.json")]
+    expected += [results / "era" / f for f in
+                 ("correlations.csv", "collections.csv", "r2.csv", "one_collection.csv",
+                  "summary.txt", "pipeline_settings.json")]
     for path in expected:
         assert path.exists(), f"missing {path}"
         assert path.stat().st_size > 0, f"empty {path}"
@@ -155,7 +160,7 @@ def test_run_pipeline_end_to_end(tmp_path):
     # Second run: everything is up to date and skipped.
     again = run_pipeline(tmp_path)
     assert again.returncode == 0, again.stderr
-    assert again.stdout.count("up to date, skipping") == 6
+    assert again.stdout.count("up to date, skipping") == 7
 
     # Changing a decomposition setting reruns decompose and analyze, not clean.
     changed = run_pipeline(tmp_path, "--k", "4")
