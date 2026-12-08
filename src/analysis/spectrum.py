@@ -15,6 +15,10 @@ Decomposition from src/decompose/base.py.
                        U[:, 0] is proportional to sqrt(photo counts)
   svd_reg_info         for "svd-reg" (information only, never fails): s[0],
                        and corr(U[:, 0], sqrt(photo count + tau_p))
+  popularity_component_info
+                       for "pca": why component 1 is treated as trivial
+                       (its correlation with photo count, and its singular
+                       value against the noise maximum at rank 1)
   top_titles           the collection titles with the largest positive and
                        negative scores on each of the first non-trivial
                        components, lowercased
@@ -125,7 +129,9 @@ def null_comparison_plot(tables: dict[str, pd.DataFrame], path: str | Path) -> N
                 color="#2a6fbb", label="real, above noise")
         ax.plot(rank[~above], t["singular_value"].to_numpy()[~above], "o", ms=4,
                 mfc="white", color="#2a6fbb", label="real, not above noise")
-        ax.set_title(f"{method}: {int(above.sum())} of {len(t)} above noise")
+        leading = int(np.argmin(above)) if not above.all() else len(above)
+        ax.set_title(f"{method}: {int(above.sum())} of {len(t)} above noise, "
+                     f"{leading} leading")
         ax.set_xlabel("non-trivial component rank")
         ax.set_ylabel("singular value")
         ax.grid(alpha=0.3)
@@ -173,6 +179,20 @@ def svd_reg_info(decomp: Decomposition, photo_counts: np.ndarray) -> dict:
         "tau_p": tau,
         "tau_c": float(decomp.extra["tau_c"]),
     }
+
+
+def popularity_component_info(decomp: Decomposition, photo_counts: np.ndarray,
+                              noise_table: pd.DataFrame | None = None) -> dict:
+    """Component 1 as a popularity component: corr(U[:, 0], photo count), and
+    (if a parallel-analysis table is given) its singular value against the
+    noise maximum at rank 1."""
+    info = {"corr_with_photo_count": float(
+        np.corrcoef(decomp.U[:, 0], np.asarray(photo_counts, dtype=float))[0, 1]),
+        "singular_value": float(decomp.s[0])}
+    if noise_table is not None:
+        null_max = float(noise_table.loc[noise_table["component"] == 1, "null_max"].iloc[0])
+        info.update({"null_max": null_max, "below_noise_max": info["singular_value"] < null_max})
+    return info
 
 
 def top_titles(decomp: Decomposition, collection_titles, n_components: int = 10,

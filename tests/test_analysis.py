@@ -18,7 +18,7 @@ def test_stability_runs_with_either_fit(method, planted):
     t = res.table
     assert len(t) == 3
     assert t["mean_best_cos"].between(0, 1 + 1e-9).all()
-    first = 2 if method == "svd" else 1  # svd skips its trivial component
+    first = 2  # both svd and pca skip their first (popularity) component
     assert list(t["component"]) == [first, first + 1, first + 2]
     assert len(res.splits) == 2
 
