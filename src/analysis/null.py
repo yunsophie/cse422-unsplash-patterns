@@ -1,6 +1,6 @@
 """Stage 3: comparison against noise (parallel analysis with shuffled matrices).
 
-Pipeline role: used by scripts/analyze.py (summary.txt, comparison.txt,
+Pipeline role: used by scripts/03_analyze.py (summary.txt, comparison.txt,
 null_comparison.png), which passes each method's fit function. Imports
 bipartite_components from src/matrix.py.
 

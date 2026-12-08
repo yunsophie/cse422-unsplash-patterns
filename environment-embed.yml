@@ -1,10 +1,10 @@
 # Separate environment for computing image embeddings, so the main "cse422"
-# environment stays light: CLIP (scripts/embed.py) and DINOv2
-# (scripts/embed_dinov2.py; loaded with torch.hub, which needs only pytorch,
+# environment stays light: CLIP (scripts/05_embed_clip.py) and DINOv2
+# (scripts/exploratory/embed_dinov2.py; loaded with torch.hub, which needs only pytorch,
 # and downloads the model code and weights once into ~/.cache/torch/hub).
 #   conda env create -f environment-embed.yml
-#   conda run -n cse422-embed python scripts/embed.py
-#   conda run -n cse422-embed python scripts/embed_dinov2.py
+#   conda run -n cse422-embed python scripts/05_embed_clip.py
+#   conda run -n cse422-embed python scripts/exploratory/embed_dinov2.py
 name: cse422-embed
 channels:
   - conda-forge

@@ -1,20 +1,26 @@
-"""Run the whole pipeline: clean -> decompose -> analyze -> features.
+"""Run the core pipeline: clean -> decompose -> analyze -> features -> cluster -> visual test.
 
 Run from the project root:
 
     conda run -n cse422 python scripts/run_pipeline.py            # skip up-to-date stages
     conda run -n cse422 python scripts/run_pipeline.py --force    # rerun everything
 
-Calls the run(cfg) function of scripts/clean.py, scripts/decompose.py,
-scripts/analyze.py and scripts/features.py in that order, with one Config
-built from src/config.py.
-Accepts the same flags (e.g. --min-photo, --k, --method), plus --force.
+Calls the run(cfg) function of scripts/01_clean.py, 02_decompose.py,
+03_analyze.py, 04_features.py, 06_cluster.py and 07_visual_test.py in that
+order, with one Config built from src/config.py. Accepts the same flags
+(e.g. --min-photo, --k, --method), plus --force.
+
+The CLIP embeddings (scripts/05_embed_clip.py) run in a separate conda
+environment, so they are not a stage here: before the feature tests, the
+pipeline checks that they exist and, if not, stops and prints the command
+that creates them. Rerun this command afterwards; finished stages are skipped.
 
 A stage is skipped if all of its output files exist and were made with the
 current settings (recorded in data/processed/clean_config.json,
-results/decomposition/<method>.json, results/<method>/analysis_config.json and
-results/features/features_config.json). If a stage reruns, every later stage
-reruns too, since its input changed.
+results/decomposition/<method>.json, results/<method>/analysis_config.json,
+results/features/features_config.json, and the pipeline_settings.json files
+this script writes in results/clusters/ and results/visual/). If a stage
+reruns, every later stage reruns too, since its input changed.
 """
 
 from __future__ import annotations
@@ -29,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.config import Config, add_config_args, config_from_args, read_json  # noqa: E402
+from src.config import Config, add_config_args, config_from_args, read_json, write_json  # noqa: E402
 from src.matrix import (  # noqa: E402
     CLEAN_CONFIG_FILE,
     COLL_FILE,
@@ -42,9 +48,21 @@ ANALYSIS_FILES = ["scree.png", "patterns.html", "stability.txt", "summary.txt",
                   "analysis_config.json"]
 
 
+#: Stage name -> script file in scripts/.
+STAGE_SCRIPTS = {"clean": "01_clean.py", "decompose": "02_decompose.py", "analyze": "03_analyze.py",
+                 "features": "04_features.py", "cluster": "06_cluster.py",
+                 "visual_test": "07_visual_test.py"}
+CLIP_FILES = ["clip_vitb32.npy", "clip_vitb32_ids.txt"]
+EMBED_COMMAND = """\
+  conda env create -f environment-embed.yml                   # once
+  conda run -n cse422-embed python scripts/05_embed_clip.py   # downloads ~22,700 small images once"""
+SETTINGS_STAMP = "pipeline_settings.json"
+
+
 def load_stage(name: str):
-    """Import scripts/<name>.py by path (scripts/ is not a package)."""
-    spec = importlib.util.spec_from_file_location(f"stage_{name}", ROOT / "scripts" / f"{name}.py")
+    """Import a stage's script by path (scripts/ is not a package)."""
+    path = ROOT / "scripts" / STAGE_SCRIPTS[name]
+    spec = importlib.util.spec_from_file_location(f"stage_{name}", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -103,14 +121,77 @@ def features_status(cfg: Config) -> str | None:
     return load_stage("features").status(cfg)
 
 
+def _settings(cfg: Config, prefixes: tuple[str, ...], extra: tuple[str, ...]) -> dict:
+    d = cfg.to_dict()
+    return {k: v for k, v in d.items() if k.startswith(prefixes) or k in extra}
+
+
+def cluster_settings(cfg: Config) -> dict:
+    """Settings that determine results/clusters/ (with the stages before it)."""
+    s = _settings(cfg, ("cluster_", "coherence_"), ("seed", "reg_scale", "raw_dir"))
+    return {**s, "decompose_settings": cfg.decompose_settings(),
+            "clean_settings": cfg.clean_settings()}
+
+
+def visual_settings(cfg: Config) -> dict:
+    """Settings that determine results/visual/ (with the stages before it)."""
+    s = _settings(cfg, ("visual_",), ("seed",))
+    s["embeddings_dir"] = str(Path(cfg.embeddings_dir).resolve())
+    return {**s, "cluster_settings": cluster_settings(cfg)}
+
+
+def _stamped_status(files: list[Path], stamp: Path, settings: dict) -> str | None:
+    gone = missing(files + [stamp])
+    if gone:
+        return f"missing {', '.join(gone)}"
+    if (read_json(stamp) or {}).get("settings") != settings:
+        return "settings changed"
+    return None
+
+
+def cluster_status(cfg: Config) -> str | None:
+    """Return why the cluster stage must run, or None if it is up to date."""
+    d = cfg.clusters_dir
+    files = [d / f for f in ("summary.json", "k_selection.csv", "k_selection_splits.csv")]
+    files += [d / m / f for m in cfg.cluster_methods
+              for f in ("clusters.csv", "photo_clusters.csv", "gallery.html")]
+    return _stamped_status(files, d / SETTINGS_STAMP, cluster_settings(cfg))
+
+
+def visual_status(cfg: Config) -> str | None:
+    """Return why the visual-test stage must run, or None if it is up to date."""
+    d = cfg.visual_dir
+    files = [d / "summary.json", d / "robustness.csv"]
+    files += [d / m / f for m in cfg.cluster_methods
+              for f in ("visual_test.csv", "confusion.png", "overall.json")]
+    return _stamped_status(files, d / SETTINGS_STAMP, visual_settings(cfg))
+
+
 STAGES = [("clean", clean_status), ("decompose", decompose_status), ("analyze", analyze_status),
-          ("features", features_status)]
+          ("features", features_status), ("cluster", cluster_status),
+          ("visual_test", visual_status)]
+#: Stages that write their settings stamp through run_pipeline.
+STAMPS = {"cluster": (lambda c: c.clusters_dir, cluster_settings),
+          "visual_test": (lambda c: c.visual_dir, visual_settings)}
+
+
+def check_embeddings(cfg: Config) -> None:
+    """Stop with the command to run if the CLIP embeddings are missing."""
+    d = Path(cfg.embeddings_dir)
+    gone = missing([d / f for f in CLIP_FILES])
+    if gone:
+        sys.exit(f"\nCLIP embeddings not found: {', '.join(gone)}\n"
+                 f"The feature tests and the visual test need them. Create them with:\n"
+                 f"{EMBED_COMMAND}\n"
+                 f"then rerun this command (finished stages are skipped).")
 
 
 def run(cfg: Config, force: bool = False) -> list[str]:
     """Run the stages in order. Returns the names of the stages that ran."""
     ran = []
     for name, status in STAGES:
+        if name == "features":
+            check_embeddings(cfg)
         reason = "--force" if force else ("an earlier stage reran" if ran else status(cfg))
         print(f"\n######## Stage: {name} ########")
         if reason is None:
@@ -119,6 +200,9 @@ def run(cfg: Config, force: bool = False) -> list[str]:
         print(f"running ({reason})")
         t0 = time.perf_counter()
         load_stage(name).run(cfg)
+        if name in STAMPS:
+            out_dir, settings = STAMPS[name]
+            write_json(out_dir(cfg) / SETTINGS_STAMP, {"settings": settings(cfg)})
         print(f"stage {name} finished in {time.perf_counter() - t0:.1f}s")
         ran.append(name)
     return ran

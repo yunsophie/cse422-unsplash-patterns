@@ -1,10 +1,12 @@
 """End-to-end test of scripts/run_pipeline.py on a tiny generated dataset.
 
-Writes collections.tsv000 and photos.tsv000 in the Unsplash Lite format to a
-temporary folder (including a duplicate, a topic, and titles with a tab, a
-line break, "NA" and HTML), runs all four stages, and checks that every
-output file is created. Then checks that a second run skips every stage, and
-that changing --k reruns only decompose and analyze.
+Writes collections.tsv000, photos.tsv000 and keywords.tsv000 in the Unsplash
+Lite format to a temporary folder (including a duplicate, a topic, and titles
+with a tab, a line break, "NA" and HTML). Checks that without CLIP embeddings
+the pipeline stops before the feature tests and prints the command that makes
+them; then writes small fake embeddings, runs the remaining stages, and checks
+that every output file is created. Then checks that a second run skips all six
+stages, and that changing --k reruns everything after clean.
 """
 
 import subprocess
@@ -52,6 +54,24 @@ def write_raw_dataset(raw_dir: Path) -> None:
         "photo_description": "",
         "ai_description": [f"photo {p}" for p in ids],
     }).to_csv(raw_dir / "photos.tsv000", sep="\t", index=False)
+    # Keywords (used by the cluster descriptions): one per planted group, plus one shared.
+    pd.DataFrame({
+        "photo_id": ids * 2,
+        "keyword": [f"group{i // 15}" for i in range(len(ids))] + ["photo"] * len(ids),
+        "suggested_by_user": "t",
+    }).to_csv(raw_dir / "keywords.tsv000", sep="\t", index=False)
+
+
+def write_fake_embeddings(processed_dir: Path, emb_dir: Path) -> None:
+    """Small random 'CLIP' embeddings aligned to photo_ids.txt, with a group signal."""
+    ids = (processed_dir / "photo_ids.txt").read_text().splitlines()
+    rng = np.random.default_rng(0)
+    E = rng.standard_normal((len(ids), 16)).astype(np.float32)
+    for row, pid in enumerate(ids):
+        E[row, int(pid[1:]) // 15] += 3.0
+    emb_dir.mkdir(parents=True, exist_ok=True)
+    np.save(emb_dir / "clip_vitb32.npy", E / np.linalg.norm(E, axis=1, keepdims=True))
+    (emb_dir / "clip_vitb32_ids.txt").write_text("".join(f"{p}\n" for p in ids))
 
 
 def run_pipeline(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
@@ -64,15 +84,28 @@ def run_pipeline(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
         "--stability-splits", "2", "--stability-components", "3",
         "--gallery-components", "3", "--effective-components", "3",
         "--title-components", "3", "--popularity-components", "3",
-        "--n-null", "2", "--subspace-splits", "2", "--subspace-m", "2", "3", *extra,
+        "--n-null", "2", "--subspace-splits", "2", "--subspace-m", "2", "3",
+        "--embeddings-dir", str(tmp_path / "emb"),
+        "--cluster-k-candidates", "2", "3", "--cluster-splits", "2", "--cluster-n-init", "2",
+        "--coherence-pairs", "50", "--visual-folds", "2", "--visual-bootstrap", "20",
+        "--visual-min-collections", "2", *extra,
     ]
     return subprocess.run(cmd, capture_output=True, text=True, cwd=tmp_path)
 
 
 def test_run_pipeline_end_to_end(tmp_path):
     write_raw_dataset(tmp_path / "raw")
+    # Without embeddings: stages 1-3 run, then it stops and prints the command to make them.
+    stopped = run_pipeline(tmp_path)
+    assert stopped.returncode != 0
+    assert "CLIP embeddings not found" in stopped.stderr
+    assert "conda run -n cse422-embed python scripts/05_embed_clip.py" in stopped.stderr
+    assert "Stage: features" not in stopped.stdout
+
+    write_fake_embeddings(tmp_path / "processed", tmp_path / "emb")
     proc = run_pipeline(tmp_path)
     assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.count("up to date, skipping") == 3  # clean, decompose, analyze
 
     processed = tmp_path / "processed"
     results = tmp_path / "results"
@@ -88,6 +121,16 @@ def test_run_pipeline_end_to_end(tmp_path):
     expected += [results / "features" / f for f in
                  ("summary.txt", "r2_heatmap.png", "features_config.json",
                   *(f"r2_{m}.csv" for m in methods))]
+    clustered = ("svd-reg", "svd", "pca")
+    expected += [results / "clusters" / f for f in
+                 ("summary.json", "k_selection.csv", "k_selection_splits.csv",
+                  "pipeline_settings.json")]
+    expected += [results / "clusters" / m / f for m in clustered
+                 for f in ("clusters.csv", "photo_clusters.csv", "gallery.html")]
+    expected += [results / "visual" / f for f in
+                 ("summary.json", "robustness.csv", "pipeline_settings.json")]
+    expected += [results / "visual" / m / f for m in clustered
+                 for f in ("visual_test.csv", "confusion.png", "overall.json")]
     for path in expected:
         assert path.exists(), f"missing {path}"
         assert path.stat().st_size > 0, f"empty {path}"
@@ -97,7 +140,7 @@ def test_run_pipeline_end_to_end(tmp_path):
     photo_ids = (processed / "photo_ids.txt").read_text().splitlines()
     photos = pd.read_csv(processed / "photos.csv", dtype=str, keep_default_na=False)
     assert list(photos["photo_id"]) == photo_ids
-    assert "Dropped as duplicate pairs:  1" in proc.stdout
+    assert "Dropped as duplicate pairs:  1" in stopped.stdout  # clean ran in the first run
     html = (results / "svd" / "patterns.html").read_text()
     assert "<script>alert" not in html
     assert "PASS" in (results / "svd" / "summary.txt").read_text()
@@ -112,7 +155,7 @@ def test_run_pipeline_end_to_end(tmp_path):
     # Second run: everything is up to date and skipped.
     again = run_pipeline(tmp_path)
     assert again.returncode == 0, again.stderr
-    assert again.stdout.count("up to date, skipping") == 4
+    assert again.stdout.count("up to date, skipping") == 6
 
     # Changing a decomposition setting reruns decompose and analyze, not clean.
     changed = run_pipeline(tmp_path, "--k", "4")

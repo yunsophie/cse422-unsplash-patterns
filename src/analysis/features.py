@@ -1,6 +1,6 @@
 """Stage 4: feature tests -- what explains each pattern?
 
-Pipeline role: used by scripts/features.py. Imports degree_adjusted from
+Pipeline role: used by scripts/04_features.py. Imports degree_adjusted from
 scores.py (through the script) and the column names from src/data.py.
 
 The question: a pattern says which photos people save together. Can we
@@ -21,7 +21,7 @@ information is what the pattern is about.
                    people (photographers, users) suggested  (human text)
     photographer   which photographer took the photo (one-hot)
     location       country and city where the photo was taken (one-hot)
-    clip           CLIP image embeddings, if scripts/embed.py has been run
+    clip           CLIP image embeddings, if scripts/05_embed_clip.py has been run
                    (visual)
     all            every available set side by side
 
@@ -192,7 +192,7 @@ def color_features(colors: pd.DataFrame, photo_ids) -> np.ndarray:
 
 
 def load_clip(embeddings_dir: str | Path, photo_ids) -> np.ndarray | None:
-    """CLIP embeddings from scripts/embed.py in ``photo_ids`` order, or None if missing.
+    """CLIP embeddings from scripts/05_embed_clip.py in ``photo_ids`` order, or None if missing.
 
     Photos whose image failed to download (rows of NaN) get zeros.
     """

@@ -1,7 +1,7 @@
 """Stage 2: the decomposition methods, all with the same interface.
 
-Pipeline role: scripts/decompose.py fits each method on the cleaned matrix;
-scripts/analyze.py passes the fit functions (get_fit) to the stability check,
+Pipeline role: scripts/02_decompose.py fits each method on the cleaned matrix;
+scripts/03_analyze.py passes the fit functions (get_fit) to the stability check,
 which refits them on random halves of the data.
 
   base.py   Decomposition (the result every method returns), top_svd (the

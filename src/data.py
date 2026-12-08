@@ -1,6 +1,6 @@
 """Stage 1, part 1: read the raw Unsplash TSV files and clean the rows.
 
-Pipeline role: used by scripts/clean.py, and by the scripts and modules that
+Pipeline role: used by scripts/01_clean.py, and by the scripts and modules that
 need other photo columns (read_photos); src/matrix.py imports its column-name
 constants. Imports nothing from the project. Everything here works on pandas
 DataFrames of rows; turning rows into a matrix happens in src/matrix.py.
