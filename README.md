@@ -21,7 +21,7 @@ Two conda environments: the main one for everything except image embeddings, and
 
 ```bash
 conda env create -f environment.yml          # "cse422": analysis
-conda env create -f environment-embed.yml    # "cse422-embed": CLIP and DINOv2 embeddings
+conda env create -f environment-embed.yml    # "cse422-embed": CLIP embeddings
 ```
 
 Data: download the Unsplash Lite dataset from https://unsplash.com/data and unzip it into `data/unsplash-lite/`. The `data/` and `results/` folders are not tracked in git (Unsplash's terms do not allow redistributing the images).
@@ -33,7 +33,7 @@ conda run -n cse422 python scripts/run_pipeline.py            # skips stages tha
 conda run -n cse422 python scripts/run_pipeline.py --force    # reruns every stage
 ```
 
-This runs clean → decompose → analyze → feature tests → cluster → visual test. The CLIP embeddings need the other environment, so the first run stops before the feature tests and prints the command that creates them:
+This runs clean → decompose → analyze → feature tests → cluster → visual test → upload time. The CLIP embeddings need the other environment, so the first run stops before the feature tests and prints the command that creates them:
 
 ```bash
 conda run -n cse422-embed python scripts/05_embed_clip.py     # downloads ~22,700 small images once
@@ -49,50 +49,25 @@ conda run -n cse422 python scripts/report/final_summary.py      # results/final_
 conda run -n cse422 python scripts/figures/make_figures.py      # results/figures/
 ```
 
-## Run the exploratory analyses (separately)
-
-These were chosen after looking at the data and are not part of the core pipeline. They read the pipeline's outputs and write to `results/era/`. Run them in this order:
-
-```bash
-conda run -n cse422 python scripts/exploratory/explore_metadata.py    # open-ended metadata scan
-conda run -n cse422 python scripts/exploratory/era_analysis.py        # first upload-era follow-up
-conda run -n cse422 python scripts/exploratory/check_embeddings.py    # CLIP similarity check
-
-# Upload-era feature test: other image features and file details
-conda run -n cse422-embed python scripts/exploratory/embed_dinov2.py
-conda run -n cse422 python scripts/exploratory/check_embeddings.py \
-    --embeddings data/embeddings/dinov2_vits14_cls.npy --ids data/embeddings/dinov2_vits14_ids.txt \
-    --normalize --compare data/embeddings/clip_vitb32.npy --out results/era/dinov2_cls_similarity_check.txt
-conda run -n cse422 python scripts/exploratory/check_embeddings.py \
-    --embeddings data/embeddings/dinov2_vits14_patchmean.npy --ids data/embeddings/dinov2_vits14_ids.txt \
-    --normalize --compare data/embeddings/clip_vitb32.npy --out results/era/dinov2_patchmean_similarity_check.txt
-conda run -n cse422 python -m src.exploratory.image_stats
-conda run -n cse422 python -m src.exploratory.file_features
-conda run -n cse422 python -m src.exploratory.file_features --merge-makes
-conda run -n cse422 python scripts/exploratory/era_features.py
-conda run -n cse422 python scripts/exploratory/era_followup.py        # post hoc, added after the results
-```
-
 ## Tests
 
 ```bash
 conda run -n cse422 pytest
 ```
 
-`tests/test_reference.py` checks that the key results (singular values, stability, clusters, visual test, era R²) match `tests/reference_results.json` to within 1e-9. It reads the current files in `results/`, so rerun the pipeline and the exploratory scripts first; it is skipped when `results/` is absent.
+`tests/test_reference.py` checks that the key results (singular values, stability, clusters, visual test, feature tests, upload time) match `tests/reference_results.json` to within 1e-9. It reads the current files in `results/`, so rerun the pipeline and the report scripts first; it is skipped when `results/` is absent.
 
 ## Methods
 
-- **Decompose** computes k = 30 components with each of four methods:
+- **Decompose** computes k = 30 components with each of three methods:
 
   | Method | Matrix | Trivial first component |
   |---|---|---|
   | `svd` | normalized: D_p^-1/2 A D_c^-1/2 | yes (popularity) |
   | `svd-reg` | regularized (Qin and Rohe, 2013): (D_p + tau_p I)^-1/2 A (D_c + tau_c I)^-1/2, with tau = mean degree | yes |
   | `pca` | A with its columns centered | yes (popularity: corr 0.94 with photo count) |
-  | `pca-normalized` | the normalized matrix with its columns centered | no |
 
-  `pca` vs. `pca-normalized` shows the effect of normalizing, and `svd` vs. `pca-normalized` the effect of centering. `svd-reg` keeps tiny, nearly disconnected groups from taking over top components.
+  `pca` vs. `svd` compares PCA of the raw matrix with the normalized SVD that spectral clustering uses. `svd-reg` keeps tiny, nearly disconnected groups from taking over top components.
 - **Features** tests which kind of information explains each component. For the first 15 non-trivial components of every method, ridge regression predicts each photo's degree-adjusted score from one feature set at a time, and reports R² on held-out photos (5-fold cross-validation; the ridge penalty is chosen inside the training folds):
 
   | Feature set | Kind | What it is |
@@ -108,25 +83,26 @@ conda run -n cse422 pytest
 
   Wide sparse sets (words, photographers, places) are shrunk to 300 directions with truncated SVD fitted on the training folds only.
 
-See [docs/project_map.md](docs/project_map.md) for the other stages (clean, analyze, cluster, visual test) and the exploratory analyses.
+- **Upload time** (`scripts/08_era.py`, `src/analysis/era.py`) asks whether some components track when photos were uploaded. For svd and svd-reg (first 15 non-trivial components): (a) the Spearman correlation of each component's scores with the upload date, flagging the 3 strongest per method; (b) for each flagged component, its top 5 collections on each side with size and median save lag (days from upload to save); (c) cross-validated R² of CLIP, CLIP + photographer, and CLIP + photographer + upload year, with the same folds and reductions as the feature tests, and the gain from upload year; (d) the same after dropping the photos of the single collection with the most weight on the component. Results: `results/era/summary.txt`.
+
+**Component numbering:** the pipeline outputs, the feature tests and the upload-time stage number components counting the trivial first one (for svd and svd-reg the first real component is 2).
+
+See [docs/project_map.md](docs/project_map.md) for every stage (clean, analyze, cluster, visual test, ...) with its inputs and outputs.
 
 ## Code layout
 
 ```
 src/
   config.py  data.py  matrix.py  utils.py
-  decompose/     svd, svd_reg, pca, pca_normalized (+ base: Decomposition, top_svd, save/load)
-  analysis/      core: scores, null, spectrum, stability, popularity, gallery,
-                 features, cluster, visual
-  exploratory/   era, era_predict, era_posthoc, image_stats, file_features
+  decompose/     svd, svd_reg, pca (+ base: Decomposition, top_svd, save/load)
+  analysis/      scores, null, spectrum, stability, popularity, gallery,
+                 features, cluster, visual, era
 scripts/
   01_clean.py  02_decompose.py  03_analyze.py  04_features.py
-  05_embed_clip.py  06_cluster.py  07_visual_test.py  run_pipeline.py
+  05_embed_clip.py  06_cluster.py  07_visual_test.py  08_era.py  run_pipeline.py
   report/        count_components.py  final_summary.py
   figures/       make_figures.py
-  exploratory/   explore_metadata.py  era_analysis.py  era_features.py  era_followup.py
-                 embed_dinov2.py  check_embeddings.py
-tests/           mirrors src/: test_data.py, test_decompose.py, analysis/, exploratory/, scripts/
+tests/           mirrors src/: test_data.py, test_decompose.py, analysis/, scripts/
 docs/            project_map.md
 ```
 
@@ -136,3 +112,4 @@ Rules that keep the stages independent: only `data.py` reads the raw files, and 
 
 - **Matching clusters across runs and methods** with the assignment problem: pair up clusters from two runs to maximize their overlap. This is a linear program whose optimal solution is integral (a perfect matching), so it can be solved exactly. The matched overlaps give a stability score for each cluster, not just for the whole clustering.
 - **Describing each cluster with a few keywords** using an L1-penalized (sparse) classifier that predicts cluster membership from collection titles or keywords. The penalty keeps only a small set of words with nonzero weight.
+- **The earlier, fuller timing analysis** (DINOv2 features, low-level image statistics, file and camera features, post-hoc follow-ups) and the `pca-normalized` method are in the git tag `full-analysis`.
