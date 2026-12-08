@@ -2,7 +2,7 @@
 
     svd             normalized SVD of D_p^-1/2 A D_c^-1/2              (n_trivial = 1)
     svd-reg         regularized: (D_p + tau_p)^-1/2 A (D_c + tau_c)^-1/2 (n_trivial = 1)
-    pca             PCA of A (columns centered)                          (n_trivial = 0)
+    pca             PCA of A (columns centered)                          (n_trivial = 1)
     pca-normalized  PCA of D_p^-1/2 A D_c^-1/2 (columns centered)        (n_trivial = 0)
 
 Use get_fit(method, reg_scale) to get a fit function with the settings from

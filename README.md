@@ -48,7 +48,7 @@ The data is cleaned once, and the same saved matrix feeds every decomposition me
   |---|---|---|
   | `svd` | normalized: D_p^-1/2 A D_c^-1/2 | yes (popularity) |
   | `svd-reg` | regularized (Qin and Rohe, 2013): (D_p + tau_p I)^-1/2 A (D_c + tau_c I)^-1/2, with tau = mean degree | yes |
-  | `pca` | A with its columns centered | no |
+  | `pca` | A with its columns centered | yes (popularity: corr 0.94 with photo count) |
   | `pca-normalized` | the normalized matrix with its columns centered | no |
 
   `pca` vs. `pca-normalized` shows the effect of normalizing, and `svd` vs. `pca-normalized` the effect of centering. `svd-reg` keeps tiny, nearly disconnected groups from taking over top components.
@@ -82,6 +82,20 @@ conda run -n cse422 python scripts/run_pipeline.py          # add --force to rer
 All settings live in `src/config.py`, and every script accepts flags to override them, for example `--min-photo 10 --min-coll 10`, `--k 50`, `--method svd` or `--keep-topics`. Run the tests with `conda run -n cse422 pytest`.
 
 Code layout: `src/data.py` and `src/matrix.py` (cleaning and the matrix), `src/decompose/` (one file per method, all returning a `Decomposition`), `src/analysis/` (works for any method; `features.py` holds the feature tests).
+
+## Clusters and the visual test
+
+After the pipeline (and `scripts/embed.py` for the image embeddings), these scripts run in order:
+
+| Step | Script | Writes |
+|---|---|---|
+| How many components are real (for the report only) | `scripts/count_components.py` | `results/components_k150.json`, `results/null_comparison_k150.png` |
+| Choose K and cluster photos (svd-reg, svd, pca) | `scripts/cluster.py` | `results/clusters/` (K stability table, per-method `clusters.csv`, `photo_clusters.csv`, `gallery.html`) |
+| Visual test: can a photo's cluster be predicted from its image? | `scripts/visual_test.py` | `results/visual/<method>/visual_test.csv`, `confusion.png` |
+| Summary | `scripts/final_summary.py` | `results/final_summary.md` |
+
+- **Choosing K:** K is the candidate with the most stable svd-reg clustering across random halves of the collections, or the smallest K within 0.02 of it.
+- **Visual test:** a cluster is *visual* if the lower end of its 95% bootstrap interval for recall is above 0.6, and *not visual* if the upper end is below 0.3. These thresholds were fixed before the test was run.
 
 ## Future work
 

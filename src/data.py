@@ -188,3 +188,25 @@ def filter_pairs(
         if keep.all():
             return df.reset_index(drop=True)
         df = df[keep]
+
+
+def read_keywords(paths: list[str | Path]) -> pd.DataFrame:
+    """Read keywords.tsv* (one row per photo-keyword pair; see read_tsv).
+
+    Returns columns photo_id and keyword, with keywords stripped and
+    lowercased, and duplicate pairs and empty keywords removed. Every source
+    is kept: keywords added by people and by Unsplash's AI tagging services.
+    """
+    df = read_tsv(paths, [PHOTO, "keyword"])[[PHOTO, "keyword"]].dropna()
+    df["keyword"] = df["keyword"].str.strip().str.lower()
+    df = df[df["keyword"] != ""]
+    return df.drop_duplicates().reset_index(drop=True)
+
+
+def keyword_sets(keywords: pd.DataFrame, photo_ids) -> list[frozenset]:
+    """One frozenset of keywords per photo ID, in the order of ``photo_ids``.
+
+    Photos with no keywords get an empty set.
+    """
+    grouped = keywords.groupby(PHOTO)["keyword"].agg(frozenset)
+    return [grouped.get(pid, frozenset()) for pid in photo_ids]
