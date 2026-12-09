@@ -86,7 +86,7 @@ conda run -n cse422 pytest
 
 - **Upload time** (`scripts/08_era.py`, `src/analysis/era.py`) asks whether some components track when photos were uploaded. For svd and svd-reg (first 15 non-trivial components): (a) the Spearman correlation of each component's scores with the upload date, flagging the 3 strongest per method; (b) for each flagged component, its top 5 collections on each side with size and median save lag (days from upload to save); (c) cross-validated R² of CLIP, CLIP + photographer, and CLIP + photographer + upload year, with the same folds and reductions as the feature tests, and the gain from upload year; (d) the same after dropping the photos of the single collection with the most weight on the component. Results: `results/era/summary.txt`.
 
-**Component numbering:** the pipeline outputs, the feature tests and the upload-time stage number components counting the trivial first one (for svd and svd-reg the first real component is 2).
+**Component numbering:** the pipeline outputs, the feature tests and the upload-time stage number components counting the trivial first one: for svd, svd-reg and pca the first real component is 2, while pca-normalized has no trivial component, so its component 1 is real (and matches svd's component 2).
 
 See [docs/project_map.md](docs/project_map.md) for every stage (clean, analyze, cluster, visual test, ...) with its inputs and outputs.
 

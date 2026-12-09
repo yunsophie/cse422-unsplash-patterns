@@ -36,7 +36,9 @@ PROCESSED = ROOT / "data" / "processed"
 REFERENCE = Path(__file__).with_name("reference_results.json")
 TOL = 1e-9
 
-METHODS = ["svd", "svd-reg", "pca"]
+METHODS = ["svd", "svd-reg", "pca", "pca-normalized"]
+#: Methods whose subspace stability is in the reference (pca-normalized: not yet).
+STABILITY_METHODS = ["svd", "svd-reg", "pca"]
 CLUSTER_METHODS = ["svd-reg", "svd", "pca"]
 
 
@@ -94,7 +96,8 @@ def collect() -> dict:
     ref["subspace_stability"], ref["above_noise_k30"] = {}, {}
     for m in METHODS:
         summary = (RESULTS / m / "summary.txt").read_text()
-        ref["subspace_stability"][m] = {f"m{k}": _subspace(summary, k) for k in (5, 10)}
+        if m in STABILITY_METHODS:
+            ref["subspace_stability"][m] = {f"m{k}": _subspace(summary, k) for k in (5, 10)}
         ref["above_noise_k30"][m] = dict(zip(["above", "of", "leading"], _above_noise(summary)))
     k150 = json.loads((RESULTS / "components_k150.json").read_text())
     ref["above_noise_k150"] = {m: {k: v[k] for k in ("above_noise", "leading_above_noise",
