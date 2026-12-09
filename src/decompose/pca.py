@@ -24,7 +24,8 @@ same counts, popularity is the only structure and forms an even larger first
 component. Analysis therefore starts at component 2, as for svd.
 
 (Moved from src/pca.py: the centered LinearOperator. Unlike that script, this
-centers the raw matrix A, not the normalized one.)
+centers the raw matrix A, not the normalized one; centering the normalized
+matrix is the separate method "pca-normalized".)
 """
 
 from __future__ import annotations

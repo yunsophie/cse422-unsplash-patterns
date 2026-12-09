@@ -37,7 +37,7 @@ Modules (-> means "imports from"):
     matrix.py     stage 1: sparse matrix, connected components,
                   save/load of data/processed/               -> data
     decompose/    stage 2: base.py (Decomposition, top_svd, save/load),
-                  svd, svd_reg, pca                           -> decompose.base
+                  svd, svd_reg, pca, pca_normalized           -> decompose.base
     analysis/     stage 3: scores, null, spectrum, popularity,
                   stability, gallery; stage 4: features; then
                   cluster, visual                             -> decompose

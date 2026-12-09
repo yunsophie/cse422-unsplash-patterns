@@ -59,15 +59,16 @@ conda run -n cse422 pytest
 
 ## Methods
 
-- **Decompose** computes k = 30 components with each of three methods:
+- **Decompose** computes k = 30 components with each of four methods:
 
   | Method | Matrix | Trivial first component |
   |---|---|---|
   | `svd` | normalized: D_p^-1/2 A D_c^-1/2 | yes (popularity) |
   | `svd-reg` | regularized (Qin and Rohe, 2013): (D_p + tau_p I)^-1/2 A (D_c + tau_c I)^-1/2, with tau = mean degree | yes |
   | `pca` | A with its columns centered | yes (popularity: corr 0.94 with photo count) |
+  | `pca-normalized` | the normalized matrix D_p^-1/2 A D_c^-1/2 with its columns centered | no (centering removes the popularity component) |
 
-  `pca` vs. `svd` compares PCA of the raw matrix with the normalized SVD that spectral clustering uses. `svd-reg` keeps tiny, nearly disconnected groups from taking over top components.
+  `pca` vs. `svd` compares PCA of the raw matrix with the normalized SVD that spectral clustering uses; `pca` vs. `pca-normalized` isolates the effect of normalizing, and `pca-normalized` vs. `svd` the effect of centering (centering removes svd's trivial popularity component, so pca-normalized component k matches svd component k+1). `svd-reg` keeps tiny, nearly disconnected groups from taking over top components.
 - **Features** tests which kind of information explains each component. For the first 15 non-trivial components of every method, ridge regression predicts each photo's degree-adjusted score from one feature set at a time, and reports R² on held-out photos (5-fold cross-validation; the ridge penalty is chosen inside the training folds):
 
   | Feature set | Kind | What it is |
@@ -94,7 +95,7 @@ See [docs/project_map.md](docs/project_map.md) for every stage (clean, analyze, 
 ```
 src/
   config.py  data.py  matrix.py  utils.py
-  decompose/     svd, svd_reg, pca (+ base: Decomposition, top_svd, save/load)
+  decompose/     svd, svd_reg, pca, pca_normalized (+ base: Decomposition, top_svd, save/load)
   analysis/      scores, null, spectrum, stability, popularity, gallery,
                  features, cluster, visual, era
 scripts/
@@ -112,4 +113,4 @@ Rules that keep the stages independent: only `data.py` reads the raw files, and 
 
 - **Matching clusters across runs and methods** with the assignment problem: pair up clusters from two runs to maximize their overlap. This is a linear program whose optimal solution is integral (a perfect matching), so it can be solved exactly. The matched overlaps give a stability score for each cluster, not just for the whole clustering.
 - **Describing each cluster with a few keywords** using an L1-penalized (sparse) classifier that predicts cluster membership from collection titles or keywords. The penalty keeps only a small set of words with nonzero weight.
-- **The earlier, fuller timing analysis** (DINOv2 features, low-level image statistics, file and camera features, post-hoc follow-ups) and the `pca-normalized` method are in the git tag `full-analysis`.
+- **The earlier, fuller timing analysis** (DINOv2 features, low-level image statistics, file and camera features, post-hoc follow-ups) is in the git tag `full-analysis`.
