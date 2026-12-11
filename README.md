@@ -49,6 +49,30 @@ conda run -n cse422 python scripts/report/final_summary.py      # results/final_
 conda run -n cse422 python scripts/figures/make_figures.py      # results/figures/
 ```
 
+Extra figures (after the pipeline):
+
+```bash
+conda run -n cse422 python scripts/visualize.py                 # results/viz/ (method scatter, t-SNE map, ...)
+conda run -n cse422 python scripts/plot_feature_bars.py         # results/features/r2_bars_*.png (slide chart)
+conda run -n cse422 python scripts/plot_feature_bars_time.py    # results/features/r2_bars_time_*.png (slide chart, adds upload year)
+```
+
+## Where each figure and table in the report comes from
+
+Run the pipeline and the commands above first. Each figure and table in the report is read from these files:
+
+| In the report | File | Command |
+|---|---|---|
+| Figure 1: singular values vs. shuffled matrices | `results/null_comparison.png` | `run_pipeline.py` (stage 3, analyze) |
+| Figure 2: photos on the first two components of each method | `results/viz/2_methods.png` | `scripts/visualize.py` |
+| Table 1: comparison of the four methods | `results/comparison.txt` (R² row: `results/features/summary.txt`) | `run_pipeline.py` (stages 3 and 4) |
+| Table 2: the first ten pca-normalized components | `results/pca-normalized/summary.txt`, `results/pca-normalized/stability.txt`, `results/features/r2_pca-normalized.csv` | `run_pipeline.py` (stages 3 and 4) |
+| Table 3: mean held-out R² per feature set | `results/features/summary.txt` | `run_pipeline.py` (stage 4, feature tests) |
+| Table 4: the six clusters and the visual test | `results/final_summary.md` | `run_pipeline.py` (stages 6 and 7), then `scripts/report/final_summary.py` |
+| Upload-time results | `results/era/summary.txt` | `run_pipeline.py` (stage 8) |
+| All 149 components above noise at k = 150 | `results/components_k150.json` | `scripts/report/count_components.py` |
+| Cleaning numbers (photos, collections, saves) | `data/processed/clean_config.json` and the stage 1 printout | `run_pipeline.py` (stage 1, clean) |
+
 ## Tests
 
 ```bash
@@ -101,6 +125,7 @@ src/
 scripts/
   01_clean.py  02_decompose.py  03_analyze.py  04_features.py
   05_embed_clip.py  06_cluster.py  07_visual_test.py  08_era.py  run_pipeline.py
+  visualize.py  plot_feature_bars.py  plot_feature_bars_time.py
   report/        count_components.py  final_summary.py
   figures/       make_figures.py
 tests/           mirrors src/: test_data.py, test_decompose.py, analysis/, scripts/

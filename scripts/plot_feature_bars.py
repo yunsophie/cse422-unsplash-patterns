@@ -2,8 +2,8 @@
 
 Reads results/features/r2_pca-normalized.csv (written by scripts/04_features.py)
 and draws a grouped bar chart of held-out R^2 for three pca-normalized
-components -- a broad visual one (dogs) and two niche ones (cannabis /
-smoking products, microbiology) -- and three feature sets: the CLIP image
+components -- a broad visual one (dogs) and two niche ones (microbiology,
+protests and activism) -- and three feature sets: the CLIP image
 embedding (what the image shows), human-written text, and the photographer.
 
     conda run -n cse422 python scripts/plot_feature_bars.py
@@ -28,8 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "results" / "features"
 
 # (component number in pca-normalized, label shown on the chart)
-COMPONENTS = [(1, "Dogs\n(broad)"), (3, "Cannabis / smoking\nproducts (niche)"),
-              (5, "Microbiology\n(niche)")]
+COMPONENTS = [(1, "Dogs\n(broad)"), (5, "Microbiology\n(niche)"),
+              (6, "Protests &\nactivism (niche)")]
 # (column in the csv, legend label)
 FEATURES = [("clip", "Image (CLIP)"),
             ("user_text", "Human-written text"),
